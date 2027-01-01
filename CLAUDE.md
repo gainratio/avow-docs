@@ -17,8 +17,9 @@ Canonical agent instructions for the Avow documentation and browser-verifier rep
 - **Public root artifacts:** `_headers`, `robots.txt`, `sitemap.xml`, `llms.txt`, `favicon.ico`.
 - **Scripts:**
   - `scripts/build.mjs` — copies explicit allowlist (`ROOT_FILES` + `DIRS`) into `dist/`.
-  - `scripts/check.mjs` — static SEO/metadata/JSON-LD/link/CSP/script-module/WebCrypto check.
-  - `scripts/verify-browser.mjs` — serves `dist/` with exact `_headers` CSP and drives Verify → Tamper → Reset in headless Chromium (`playwright`).
+  - `scripts/check.mjs` — static SEO/metadata/JSON-LD/link/CSP/script-module check.
+  - `scripts/verify.test.mjs` — `assets/verify.js` must give the same answers as the library for the library's own test receipts (`scripts/vectors/`, copied from `testdata/vectors` in `gainratio/avow` v0.6.0).
+  - `scripts/verify-browser.mjs` — serves `dist/` with exact `_headers` CSP and drives the demo, the receipt checker and every page's layout in headless Chromium at desktop and phone size (`playwright`).
   - `scripts/live-probe.mjs` — secret-free production health probe (`live-probe.yml`).
 
 ## Core Invariants
@@ -31,7 +32,7 @@ Canonical agent instructions for the Avow documentation and browser-verifier rep
 
 Run `npm run gate` before every commit (`build` → `check` → `test` in real Chromium):
 
-- **Scar (2026-11-10 — ESM loaded as classic script):** `assets/verify.js` used `export` so Node's `check.mjs` could unit-test `verify()`, while `index.html` loaded `<script src="/assets/verify.js" defer></script>` without `type="module"`. Node unit checks passed 100%, while every real browser threw `SyntaxError: Unexpected token 'export'` and left the interactive verifier dead on `https://avow.gainratio.com/`. Both `scripts/check.mjs` (module tag assertion) and `scripts/verify-browser.mjs` (headless Chromium driving `#verify` → `#tamper` → `#reset` under exact `_headers` CSP with zero `pageerror` / `console.error`) now block any recurrence.
+- **Scar (2026-11-10 — ESM loaded as classic script):** `assets/verify.js` used `export` so Node could unit-test it, while `index.html` loaded `<script src="/assets/verify.js" defer></script>` without `type="module"`. Node unit checks passed 100%, while every real browser threw `SyntaxError: Unexpected token 'export'` and left the interactive verifier dead on `https://avow.gainratio.com/`. Both `scripts/check.mjs` (module tag assertion) and `scripts/verify-browser.mjs` (headless Chromium using the demo and the receipt checker under exact `_headers` CSP with zero `pageerror` / `console.error`) now block any recurrence.
 - **Scar (allowlist drift):** Static files added at repo root 404 on Cloudflare Pages if omitted from `scripts/build.mjs` `ROOT_FILES`. `scripts/check.mjs` asserts `dist/llms.txt` exists and non-public files stay excluded.
 
 ## Commands
@@ -39,7 +40,7 @@ Run `npm run gate` before every commit (`build` → `check` → `test` in real C
 ```sh
 npm ci                 # install pinned Playwright dev dependency
 npm run build          # populate dist/ from explicit allowlist
-npm run check          # static SEO, links, CSP, module-tag, and WebCrypto checks
+npm run check          # static SEO, links, CSP and module-tag checks, then the receipt tests
 npm test               # headless Chromium runtime check against dist/ + _headers CSP
 npm run gate           # full local & CI gate (build + check + test)
 npm run probe:live     # probe live https://avow.gainratio.com

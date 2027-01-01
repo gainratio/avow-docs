@@ -53,8 +53,9 @@
     <h2 id="v0-6-0">0.6.0 (Python, December 2026)</h2>
     <p>This version is on PyPI. The npm package is still at 0.5.3. The receipt format didn’t change.</p>
     <ul>
-      <li>Avow now works on Windows. Before, <code>import avow</code> failed there.</li>
+      <li><code>import avow</code> no longer fails on Windows. Commands that write files still don’t work there.</li>
       <li>The old error name <code>avow.errors.ReplayMismatch</code> is gone. Use <code>PayloadHashMismatch</code> instead.</li>
+      <li>Known gap: a field that appears twice can slip through the check. The next version refuses such a file. <a href="/security/#repeated">What to do until then</a>.</li>
     </ul>
 
     <h2 id="v0-5-3">0.5.3 (October 2026): older receipts pass again</h2>
@@ -66,13 +67,13 @@
     </ul>
 
     <h2 id="v0-5-2">0.5.2 (October 2026): new npm name</h2>
-    <p>The npm package is now called <code>@gainratio/avow</code>. The old name, <code>@edgeproc/avow</code>, still installs 0.5.1 and older but is deprecated. The code didn’t change.</p>
+    <p>The npm package is now called <code>@gainratio/avow</code>. The old name, <code>@edgeproc/avow</code>, still installs 0.5.1 and older, but it’s no longer updated. The code didn’t change.</p>
 
     <h2 id="v0-5-1">0.5.1 (October 2026): the command is optional</h2>
-    <p><code>pip install avow</code> now installs only the library. For the <code>avow</code> command, run <code>pip install "avow[cli]"</code>. This fixed a version conflict that stopped Avow being installed next to <code>edge-proc</code> or <code>assay-engine</code>.</p>
+    <p><code>pip install avow</code> now installs only the library. For the <code>avow</code> command, run <code>pip install "avow[cli]"</code>. This fixed a version conflict that stopped Avow being installed next to <code>edge-proc</code> or <code>assay-engine[cli]</code>.</p>
 
     <h2 id="v0-5-0">0.5.0 (September 2026): new receipt format</h2>
-    <p>Receipts gained the <code>schema</code> field and the npm package got its current functions. This release also stopped accepting older receipts by mistake. Use 0.5.3 or newer, where that is fixed.</p>
+    <p>Receipts gained the <code>schema</code> field and the npm package got its current functions. This release had a bug: it refused older receipts. Use 0.5.3 or newer, where that’s fixed.</p>
 
     <h2>Next</h2>
     <p><a href="/docs/">Documentation</a> · <a href="/examples/">Examples</a> · <a href="/security/">Security</a></p>

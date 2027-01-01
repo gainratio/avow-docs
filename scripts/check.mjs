@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SAMPLE, tamperPayloadText, verify } from "../assets/verify.js";
 
 const root = process.cwd();
 const pages = [
@@ -143,20 +142,6 @@ must(notFound.includes('href="#main"'), "404.html: missing skip link");
 must(/<main\b[^>]*\bid="main"/.test(notFound), "404.html: missing <main id=\"main\">");
 must(!sitemap.includes("404.html"), "sitemap.xml must not list 404.html");
 
-const validOutcome = await verify(SAMPLE.payload);
-must(
-  validOutcome.ok === true && validOutcome.reason.startsWith("Unchanged.") && validOutcome.reason.includes("avow.verify.ok"),
-  "verify.js: SAMPLE payload failed WebCrypto verification or lost its plain-English result",
-);
-const tamperedFromValid = tamperPayloadText(JSON.stringify(SAMPLE.payload));
-const tamperedOutcome = await verify(tamperedFromValid);
-must(
-  tamperedOutcome.ok === false && tamperedOutcome.reason.startsWith("Changed.") && tamperedOutcome.reason.includes("avow.payload_hash_mismatch"),
-  "verify.js: tampered payload did not fail verification or lost its plain-English result",
-);
-const tamperedFromInvalid = tamperPayloadText("{not-json");
-must(tamperedFromInvalid.approved_by === "mallory", "verify.js: tamperPayloadText did not recover cleanly from malformed JSON");
-
 const distDir = join(root, "dist");
 if (existsSync(distDir)) {
   must(existsSync(join(distDir, "llms.txt")), "dist/: missing llms.txt");
@@ -177,4 +162,4 @@ if (failures.length > 0) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-console.log(`Checked ${pages.length} pages + 404.html + WebCrypto receipt verifier + headers; 0 issues.`);
+console.log(`Checked ${pages.length} pages + 404.html + headers; 0 issues.`);

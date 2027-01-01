@@ -12,12 +12,14 @@
 
 ## Pages
 
-- [Home](https://avow.gainratio.com/): What Avow is for, a real receipt you can check and change in the browser, a short install example, and what Avow does not do.
+- [Home](https://avow.gainratio.com/): What Avow is for, a signed record you can change to see the check fail, a box that checks a receipt you were sent (no install, and the receipt stays in the browser), a short install example, and what Avow does not do.
 - [Documentation](https://avow.gainratio.com/docs/): Install with `pip install "avow[cli]>=0.6.0"` (Python 3.12+) or `npm install @gainratio/avow` (Node 22.13+). Commands (`keygen`, `sign`, `verify`, `ledger`), both libraries, the `avow.receipt/v1` format and the error codes, such as `avow.payload_hash_mismatch`, `avow.signer_mismatch`, `avow.key_permissions_insecure` and `avow.ledger_recovery_required`.
-- [Examples](https://avow.gainratio.com/examples/): Sign and check a release decision, catch a changed record, use the Python and TypeScript libraries, and keep a ledger.
-- [Security](https://avow.gainratio.com/security/): What a valid receipt proves (the record is exactly what was signed, with the key you expected) and what it does not (the key holder can sign another version, a name in the record is only text, there is no trusted date, the record is not encrypted, and a receipt can be shown more than once). Key handling, supported versions and private reporting.
+- [Examples](https://avow.gainratio.com/examples/): Sign and check a record, catch a changed one, use the Python and TypeScript libraries, and keep a ledger.
+- [Security](https://avow.gainratio.com/security/): What a valid receipt proves (the record is exactly what was signed, with the key you expected) and what it does not (the key holder can sign another version, a name in the record is only text, there is no trusted date, the record is not encrypted, and a receipt can be shown more than once). Key handling, what to do if someone copies your key, supported versions and private reporting.
 - [Changelog](https://avow.gainratio.com/changelog/): What changed in 0.6.0 (Python), 0.5.3, 0.5.2, 0.5.1 and 0.5.0.
 
 ## Technical summary
 
 Signatures are Ed25519 over the RFC 8785 (JCS) form of the record, with a SHA-256 fingerprint. The checker supplies the expected public key; the key inside the receipt is never trusted on its own.
+
+Known gap: in 0.6.0 and older (0.5.3 on npm), a field that appears twice in the file can slip through, because the check uses the last copy. The next version refuses such a file, and the checker on the home page already does. On Windows, the commands that write files (`keygen`, `sign`, `ledger append`) do not work yet.

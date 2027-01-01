@@ -6,7 +6,7 @@
   "description": "Static documentation and browser receipt verifier for Avow (avow.gainratio.com)",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node scripts/check.mjs",
+    "check": "node scripts/check.mjs && node --test scripts/verify.test.mjs",
     "test": "node scripts/verify-browser.mjs",
     "gate": "npm run build && npm run check && npm test",
     "probe:live": "node scripts/live-probe.mjs"
