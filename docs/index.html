@@ -114,7 +114,7 @@ await verifySignature(receipt, pinnedPublicKey);</code></pre>
         <tr><td><code>schema</code></td><td>string</td><td><code>avow.receipt/v1</code>. Receipts from 0.4.x and older don’t have this field</td></tr>
         <tr><td><code>payload</code></td><td>JSON value</td><td>Your record, in plain text</td></tr>
         <tr><td><code>payload_hash</code></td><td>string</td><td><code>sha256:</code> followed by the fingerprint of the record</td></tr>
-        <tr><td><code>public_key</code></td><td>hex string</td><td>Ed25519 public key of the signer</td></tr>
+        <tr><td><code>public_key</code></td><td>hex string</td><td>Ed25519 public key that matches the signing key</td></tr>
         <tr><td><code>signature</code></td><td>hex string</td><td>Ed25519 signature of the record</td></tr>
       </tbody>
     </table>
@@ -125,9 +125,9 @@ await verifySignature(receipt, pinnedPublicKey);</code></pre>
     <table>
       <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
       <tbody>
-        <tr><td><code>avow.payload_hash_mismatch</code></td><td>The record was changed after it was signed.</td></tr>
-        <tr><td><code>avow.signer_mismatch</code></td><td>The receipt was signed with a different key from the one you supplied.</td></tr>
-        <tr><td><code>avow.signature_invalid</code></td><td>The key is the right one, but the signature doesn’t match the record.</td></tr>
+        <tr><td><code>avow.payload_hash_mismatch</code></td><td>The record doesn’t match the fingerprint in the receipt, so something was changed after signing.</td></tr>
+        <tr><td><code>avow.signer_mismatch</code></td><td>The receipt names a different key from the one you supplied.</td></tr>
+        <tr><td><code>avow.signature_invalid</code></td><td>The receipt names the right key, but the signature doesn’t match the record.</td></tr>
         <tr><td><code>avow.receipt_schema_mismatch</code></td><td>The receipt names a format version that this release doesn’t know.</td></tr>
         <tr><td><code>avow.key_permissions_insecure</code></td><td>Other users on the machine can read the private key file. Run <code>chmod 600</code> on it.</td></tr>
         <tr><td><code>avow.ledger_recovery_required</code></td><td>The ledger and its head file disagree. Stop and investigate before adding anything.</td></tr>
@@ -136,10 +136,10 @@ await verifySignature(receipt, pinnedPublicKey);</code></pre>
     <p>These are the common ones. All the library’s errors are in <a href="https://github.com/gainratio/avow/blob/main/src/avow/errors.py">errors.py</a>.</p>
 
     <h2 id="ledger">Ledger: a list of receipts in order</h2>
-    <p>A ledger is a file of receipts where each entry is linked to the one before it. Checking it shows whether anyone deleted, inserted or reordered an entry.</p>
+    <p>A ledger is a file that holds many receipts in order. Each entry is linked to the one before it, and a small head file records how many entries there are and how the list ends. Checking the ledger against its head file shows whether anyone added, removed, reordered or changed an entry.</p>
     <pre><code>avow ledger append --receipt receipt.json --ledger evidence.jsonl --head evidence.head
 avow ledger verify --ledger evidence.jsonl --head evidence.head --public-key signing.key.pub</code></pre>
-    <p>These print <code>avow.ledger.append.ok</code> and <code>avow.ledger.verify.ok</code>. The head file records how long the ledger is and how it ends. Keep a copy where whoever writes the ledger can’t change it, or they could cut entries off the end and update both files.</p>
+    <p>These print <code>avow.ledger.append.ok</code> and <code>avow.ledger.verify.ok</code>. Keep a copy of the head file where the people who write the ledger can’t change it, and check against that copy. The links between entries aren’t signed. Someone who can rewrite both files can remove, repeat or reorder entries, and the check will still pass.</p>
     <p>If the two files disagree, for example after a crash, adding an entry exits with <code>3</code> and prints <code>avow.ledger_recovery_required</code>. Don’t just run it again. Follow the <a href="https://github.com/gainratio/avow/blob/main/docs/OPERATIONS.md#ledger-recovery">recovery steps</a>.</p>
 
     <h2 id="operations">Running it safely</h2>
@@ -148,7 +148,7 @@ avow ledger verify --ledger evidence.jsonl --head evidence.head --public-key sig
     <h3>Reused receipts</h3>
     <p>A valid receipt passes every time someone shows it. If yours must count only once or expire, see <a href="/security/#replay">reused receipts</a>.</p>
     <h3>What a passing check means</h3>
-    <p>The record is unchanged and was signed with the key you expected. It may still be wrong, old or incomplete, and anyone with the receipt can read it.</p>
+    <p>The record is exactly what was signed, with the key you expected. Whoever holds that key could also have signed a different version. The record may be wrong, old or incomplete, and anyone with the receipt can read it.</p>
 
     <h2>Next</h2>
     <ul>

@@ -9,7 +9,7 @@
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Avow security: what a receipt proves and what it does not">
-<meta property="og:description" content="A valid receipt shows the record is unchanged and who signed it. It doesn’t hide the record, date it, or show that it is true.">
+<meta property="og:description" content="A valid receipt shows that the record is exactly what was signed, and with which key. It doesn’t date the record, hide it, or show that it is true.">
 <meta property="og:url" content="https://avow.gainratio.com/security/">
 <meta property="og:image" content="https://avow.gainratio.com/assets/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -50,13 +50,13 @@
   <div class="docs-body">
     <p class="eyebrow">Security</p>
     <h1>What a receipt proves, and what it doesn’t</h1>
-    <p class="lede">A valid receipt tells you two things: the record hasn’t changed since it was signed, and it was signed with the key you expected.</p>
+    <p class="lede">A valid receipt tells you two things: the record is exactly what was signed, and it was signed with the key you expected. Nobody can change the record without that key. Whoever has the key can sign a different version.</p>
 
     <h2 id="proves">What a valid receipt proves</h2>
     <ul class="checks">
       <li>The record holds the same data that was signed. Only spacing and key order may differ (RFC 8785).</li>
       <li>The Ed25519 signature matches that data.</li>
-      <li>The signer’s key is the public key you supplied.</li>
+      <li>The key that signed it belongs to the public key you supplied.</li>
     </ul>
     <p>Get that public key from your own settings or from the signer, never from the <code>public_key</code> field inside the receipt. A forger could send a fake record together with a matching key.</p>
 
@@ -64,9 +64,11 @@
     <table>
       <thead><tr><th>Avow doesn’t</th><th>Because</th></tr></thead>
       <tbody>
+        <tr><td>Stop the signer making another version</td><td>Whoever holds the private key can sign a different version at any time, and both will pass. If people need to rule that out, give them the receipt on the day you sign it.</td></tr>
+        <tr><td>Show who was using the key</td><td>A receipt shows which key signed it. A name inside the record is only text.</td></tr>
+        <tr><td>Show when it was signed</td><td>A receipt has no trusted date. A date inside the record is only what the signer wrote.</td></tr>
+        <tr><td>Show that the record is true</td><td>The person who signed it may be wrong or dishonest.</td></tr>
         <tr><td>Hide the record</td><td>The record is plain text inside the receipt. Remove or encrypt secrets before you sign.</td></tr>
-        <tr><td>Show that the record is true</td><td>A signature shows who signed it. They may still be wrong or dishonest.</td></tr>
-        <tr><td>Show when it was signed</td><td>A receipt has no trusted date.</td></tr>
         <tr><td>Stop a receipt being shown again</td><td>A valid receipt passes every time.</td></tr>
         <tr><td>Manage your keys</td><td>You make, store, replace and hand out the keys.</td></tr>
       </tbody>
@@ -79,6 +81,7 @@
       <li>Share only the public key, and send it separately from the receipts.</li>
       <li>Keep an offline backup of the private key. Without it you can’t sign with that key again.</li>
       <li>Plan for replacing a key. Everyone who checks your receipts needs the new public key.</li>
+      <li>If someone copies your private key, tell everyone to stop trusting it. Nobody can tell receipts signed by the thief from yours.</li>
     </ul>
 
     <h2 id="replay">Reused receipts</h2>

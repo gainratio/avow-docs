@@ -62,7 +62,7 @@ avow verify --receipt receipt.json --public-key signing.key.pub</code></pre>
     <pre><code>avow.keygen.ok
 avow.sign.ok
 avow.verify.ok</code></pre>
-    <p>Give the person who checks it <code>receipt.json</code> and <code>signing.key.pub</code>. Keep <code>signing.key</code> to yourself.</p>
+    <p>The person who checks it needs <code>receipt.json</code> and <code>signing.key.pub</code>. Don’t send both in the same message, or someone could swap both. Keep <code>signing.key</code> to yourself.</p>
 
     <h2 id="tamper">Command line: catch a changed record</h2>
     <p>This continues from the example above. It changes the approver’s name inside the receipt and checks it again.</p>
@@ -118,6 +118,7 @@ console.log("avow.verify.ok");</code></pre>
 avow ledger verify --ledger evidence.jsonl --head evidence.head --public-key signing.key.pub</code></pre>
     <pre><code>avow.ledger.append.ok
 avow.ledger.verify.ok</code></pre>
+    <p>In real use, keep a copy of <code>evidence.head</code> where the people who write the ledger can’t change it, and check against that copy. <a href="/docs/#ledger">The docs explain why</a>.</p>
     <p>If the first command exits with <code>3</code> and prints <code>avow.ledger_recovery_required</code>, don’t run it again. Follow the <a href="https://github.com/gainratio/avow/blob/main/docs/OPERATIONS.md#ledger-recovery">recovery steps</a>.</p>
 
     <h2>Run the demo in the repository</h2>

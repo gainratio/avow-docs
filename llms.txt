@@ -1,6 +1,6 @@
 # Avow: signed JSON receipts anyone can check offline
 
-> Avow signs a JSON record and writes a receipt: one file with the record and its signature. Anyone with the signer's public key can check, without a server or network, that the record is unchanged and who signed it. Python (`avow` on PyPI, 0.6.0) and TypeScript (`@gainratio/avow` on npm, 0.5.3) read and write the same receipts. MIT license.
+> Avow signs a JSON record and writes a receipt: one file with the record and its signature. Anyone with the signer's public key can check, without a server or network, that the record is exactly what was signed with that key. Whoever holds the private key can sign a different version later, and a receipt does not show when it was signed. Python (`avow` on PyPI, 0.6.0) and TypeScript (`@gainratio/avow` on npm, 0.5.3) read and write the same receipts. MIT license.
 
 - Website: https://avow.gainratio.com/
 - Project page: https://open-source.gainratio.com/avow/
@@ -15,7 +15,7 @@
 - [Home](https://avow.gainratio.com/): What Avow is for, a real receipt you can check and change in the browser, a short install example, and what Avow does not do.
 - [Documentation](https://avow.gainratio.com/docs/): Install with `pip install "avow[cli]>=0.6.0"` (Python 3.12+) or `npm install @gainratio/avow` (Node 22.13+). Commands (`keygen`, `sign`, `verify`, `ledger`), both libraries, the `avow.receipt/v1` format and the error codes, such as `avow.payload_hash_mismatch`, `avow.signer_mismatch`, `avow.key_permissions_insecure` and `avow.ledger_recovery_required`.
 - [Examples](https://avow.gainratio.com/examples/): Sign and check a release decision, catch a changed record, use the Python and TypeScript libraries, and keep a ledger.
-- [Security](https://avow.gainratio.com/security/): What a valid receipt proves (unchanged record, expected signer) and what it does not (it is not encrypted, has no trusted date, and can be shown more than once). Key handling, supported versions and private reporting.
+- [Security](https://avow.gainratio.com/security/): What a valid receipt proves (the record is exactly what was signed, with the key you expected) and what it does not (the key holder can sign another version, a name in the record is only text, there is no trusted date, the record is not encrypted, and a receipt can be shown more than once). Key handling, supported versions and private reporting.
 - [Changelog](https://avow.gainratio.com/changelog/): What changed in 0.6.0 (Python), 0.5.3, 0.5.2, 0.5.1 and 0.5.0.
 
 ## Technical summary

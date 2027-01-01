@@ -2,7 +2,9 @@
 
 The website for [Avow](https://github.com/gainratio/avow): home page, documentation, examples, security page and changelog.
 
-**What Avow does.** When a team records a decision, such as approving a release, the record usually sits in a database that the same team can edit. Avow signs the record into a small file called a receipt. Anyone with the team's public key can check on their own computer that the record has not changed, with no account, server or internet connection.
+**What Avow does.** You approve a release and send the approval to a customer. It gets forwarded, copied into tickets and saved in someone else's system. Three months later, there is an argument about what you approved.
+
+With Avow, you sign the approval when you make it. The customer gets one small file, the receipt, and your public key. They can check on their own computer, with no internet, that it is exactly what you signed. If one word was changed on the way, the check fails. You could still sign a different version yourself later, so give people the receipt on the day you sign it if they need to rule that out.
 
 **What is in this repo.** Plain HTML, CSS and one small script. The script runs the demo on the home page, where you can check a real receipt, change a name in it, and see the check fail. It runs in your browser and sends nothing anywhere.
 
