@@ -1,19 +1,23 @@
-# Avow — Signed JSON Receipts Anyone Can Verify Offline
+# Avow: signed JSON receipts anyone can check offline
 
-> Avow turns a JSON record into a portable, tamper-evident Ed25519 receipt over RFC 8785 canonical JSON (JCS). Byte-identical receipts across Python (`avow` on PyPI) and TypeScript (`@gainratio/avow` on npm), verifiable offline with a caller-pinned public key and zero network calls.
+> Avow signs a JSON record and writes a receipt: one file with the record and its signature. Anyone with the signer's public key can check, without a server or network, that the record is unchanged and who signed it. Python (`avow` on PyPI, 0.6.0) and TypeScript (`@gainratio/avow` on npm, 0.5.3) read and write the same receipts. MIT license.
 
-- Live Documentation & Browser Verifier: https://avow.gainratio.com/
-- Open Source Hub Overview: https://open-source.gainratio.com/avow/
-- Portfolio Hub: https://open-source.gainratio.com/
-- Source Repository: https://github.com/gainratio/avow
-- Python Package (PyPI): https://pypi.org/project/avow/
-- TypeScript Package (npm): https://www.npmjs.com/package/@gainratio/avow
+- Website: https://avow.gainratio.com/
+- Project page: https://open-source.gainratio.com/avow/
+- All GainRatio open source: https://open-source.gainratio.com/
+- Source code: https://github.com/gainratio/avow
+- Python package (PyPI): https://pypi.org/project/avow/
+- TypeScript package (npm): https://www.npmjs.com/package/@gainratio/avow
 - Sitemap: https://avow.gainratio.com/sitemap.xml
 
-## Documentation Pages
+## Pages
 
-- [Home & Interactive Browser Verifier](https://avow.gainratio.com/): Live in-browser WebCrypto Ed25519 + RFC 8785 JCS SHA-256 receipt verification and tamper demonstration, four-command CLI quickstart, receipt schema anatomy, and explicit non-goals.
-- [Getting Started & API Reference](https://avow.gainratio.com/docs/): Install `avow[cli]>=0.5.3` and `@gainratio/avow`, CLI commands (`keygen`, `sign`, `verify`, `ledger`), Python and TypeScript APIs, `avow.receipt/v1` schema, stable error codes (`avow.payload_hash_mismatch`, `avow.signer_mismatch`, `avow.key_permissions_insecure`, `avow.ledger_recovery_required`), and operations guidance.
-- [Runnable Examples](https://avow.gainratio.com/examples/): Copyable CLI release-decision signing, Python library usage, TypeScript verification, hash-linked ledger append/verify, and tamper refusal examples.
-- [Security & Threat Model](https://avow.gainratio.com/security/): What a valid receipt proves (canonical payload integrity + caller-pinned Ed25519 signer), explicit boundaries (not encryption, not a timestamp authority, caller-owned replay nonces, caller-owned key custody), OIDC supply-chain publishing, and private vulnerability reporting.
-- [Changelog & Compatibility](https://avow.gainratio.com/changelog/): Release notes for `0.5.3` (legacy receipt verification), `0.5.2` (`@gainratio/avow` npm scope), `0.5.1` (`avow[cli]` extra), and `0.5.0` (`avow.receipt/v1` schema).
+- [Home](https://avow.gainratio.com/): What Avow is for, a real receipt you can check and change in the browser, a short install example, and what Avow does not do.
+- [Documentation](https://avow.gainratio.com/docs/): Install with `pip install "avow[cli]>=0.6.0"` (Python 3.12+) or `npm install @gainratio/avow` (Node 22.13+). Commands (`keygen`, `sign`, `verify`, `ledger`), both libraries, the `avow.receipt/v1` format and the error codes, such as `avow.payload_hash_mismatch`, `avow.signer_mismatch`, `avow.key_permissions_insecure` and `avow.ledger_recovery_required`.
+- [Examples](https://avow.gainratio.com/examples/): Sign and check a release decision, catch a changed record, use the Python and TypeScript libraries, and keep a ledger.
+- [Security](https://avow.gainratio.com/security/): What a valid receipt proves (unchanged record, expected signer) and what it does not (it is not encrypted, has no trusted date, and can be shown more than once). Key handling, supported versions and private reporting.
+- [Changelog](https://avow.gainratio.com/changelog/): What changed in 0.6.0 (Python), 0.5.3, 0.5.2, 0.5.1 and 0.5.0.
+
+## Technical summary
+
+Signatures are Ed25519 over the RFC 8785 (JCS) form of the record, with a SHA-256 fingerprint. The checker supplies the expected public key; the key inside the receipt is never trusted on its own.

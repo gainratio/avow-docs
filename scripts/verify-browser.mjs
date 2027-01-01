@@ -93,7 +93,7 @@ try {
   await page.click("#verify");
   await page.waitForFunction(() => document.querySelector("#demo-result")?.classList.contains("ok"));
   const verifyText = await page.locator("#demo-result").textContent();
-  if (!verifyText?.includes("avow.verify.ok")) {
+  if (!verifyText?.startsWith("Unchanged.") || !verifyText.includes("avow.verify.ok")) {
     throw new Error(`Unexpected #verify output: ${verifyText}`);
   }
 
@@ -101,7 +101,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#demo-result")?.classList.contains("bad"));
   const tamperedPayload = await page.locator("#receipt-payload").inputValue();
   const tamperText = await page.locator("#demo-result").textContent();
-  if (!tamperedPayload.includes('"approved_by": "mallory"') || !tamperText?.includes("payload hash mismatch")) {
+  if (!tamperedPayload.includes('"approved_by": "mallory"') || !tamperText?.startsWith("Changed.") || !tamperText.includes("avow.payload_hash_mismatch")) {
     throw new Error(`Unexpected #tamper state: payload=${tamperedPayload} result=${tamperText}`);
   }
 
@@ -109,7 +109,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#demo-result")?.classList.contains("idle"));
   const resetPayload = await page.locator("#receipt-payload").inputValue();
   const resetText = await page.locator("#demo-result").textContent();
-  if (!resetPayload.includes('"approved_by": "dana"') || !resetText?.includes("Receipt restored")) {
+  if (!resetPayload.includes('"approved_by": "dana"') || !resetText?.includes("original record is back")) {
     throw new Error(`Unexpected #reset state: payload=${resetPayload} result=${resetText}`);
   }
 

@@ -5,7 +5,7 @@ Canonical agent instructions for the Avow documentation and browser-verifier rep
 ## Status & Portfolio Pointers
 
 - **Live URL:** `https://avow.gainratio.com/` (Cloudflare Pages project `avow-docs`)
-- **Upstream library repo:** `https://github.com/gainratio/avow` (PyPI `avow`, npm `@gainratio/avow`, current release `0.5.3`)
+- **Upstream library repo:** `https://github.com/gainratio/avow` (PyPI `avow` `0.6.0`, npm `@gainratio/avow` `0.5.3`; the two registries can differ, so check both)
 - **Portfolio hub:** `https://open-source.gainratio.com/avow/`
 - **Portfolio engineering standard §8 (WASM):** Not applicable — static HTML/CSS plus native WebCrypto ES module (`assets/verify.js`), zero WASM or bundled runtime dependencies.
 - **Portfolio engineering standard §3.1–§3.4:** §3.1 covered via WebCrypto tamper/malformed-JSON checks + strict `default-src 'none'` CSP; §3.2–§3.4 N/A (no LLM drafts, scores, or generated PDFs).
@@ -23,9 +23,9 @@ Canonical agent instructions for the Avow documentation and browser-verifier rep
 
 ## Core Invariants
 
-1. **Strict CSP (`default-src 'none'; script-src 'self'; connect-src 'none'`).** No inline styles, no inline event handlers, no external fonts/scripts/trackers. Only `<script type="application/ld+json">` data blocks and `<script type="module" src="/assets/verify.js"></script>` on `index.html` are permitted.
+1. **Strict CSP (`default-src 'none'; script-src 'self'; connect-src 'none'`).** No inline styles, no inline event handlers, no external fonts/scripts/trackers. Only `<script type="application/ld+json">` data blocks and `<script type="module" src="/assets/verify.js?v=YYYYMMDD"></script>` on `index.html` are permitted. `/assets/*` is cached for a year, so change the `?v=` date whenever `verify.js` or `site.css` changes.
 2. **Explicit `dist/` allowlist.** Every new public root file (`llms.txt`, etc.) must be added to `ROOT_FILES` in `scripts/build.mjs`; repo files (`package.json`, `CLAUDE.md`, `README.md`, `scripts/`) must never enter `dist/`.
-3. **Claims match `gainratio/avow`.** Install commands (`avow[cli]>=0.5.3`, `@gainratio/avow`), error codes, and schema (`avow.receipt/v1`) must match the published library.
+3. **Claims match `gainratio/avow`.** Install commands (`avow[cli]>=0.6.0`, `@gainratio/avow`), error codes, and schema (`avow.receipt/v1`) must match the published library.
 
 ## Quality Gates (Non-Negotiable)
 

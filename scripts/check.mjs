@@ -107,13 +107,13 @@ for (const [file, canonical] of pages) {
     const isVerifierModule =
       file === "index.html" &&
       /\btype="module"/i.test(tag) &&
-      /\bsrc="\/assets\/verify\.js"/i.test(tag);
+      /\bsrc="\/assets\/verify\.js\?v=\d{8}"/i.test(tag);
     must(isJsonLd || isVerifierModule, `${file}: disallowed or non-module script tag ${tag}`);
   }
   if (file === "index.html") {
     must(
-      /<script\s+type="module"\s+src="\/assets\/verify\.js"\s*><\/script>/.test(html),
-      'index.html: verify.js must load as <script type="module" src="/assets/verify.js"></script>',
+      /<script\s+type="module"\s+src="\/assets\/verify\.js\?v=\d{8}"\s*><\/script>/.test(html),
+      'index.html: verify.js must load as <script type="module" src="/assets/verify.js?v=YYYYMMDD"></script>',
     );
   }
 
@@ -144,10 +144,16 @@ must(/<main\b[^>]*\bid="main"/.test(notFound), "404.html: missing <main id=\"mai
 must(!sitemap.includes("404.html"), "sitemap.xml must not list 404.html");
 
 const validOutcome = await verify(SAMPLE.payload);
-must(validOutcome.ok === true && validOutcome.reason.includes("avow.verify.ok"), "verify.js: SAMPLE payload failed WebCrypto verification");
+must(
+  validOutcome.ok === true && validOutcome.reason.startsWith("Unchanged.") && validOutcome.reason.includes("avow.verify.ok"),
+  "verify.js: SAMPLE payload failed WebCrypto verification or lost its plain-English result",
+);
 const tamperedFromValid = tamperPayloadText(JSON.stringify(SAMPLE.payload));
 const tamperedOutcome = await verify(tamperedFromValid);
-must(tamperedOutcome.ok === false && tamperedOutcome.reason.includes("payload hash mismatch"), "verify.js: tampered payload did not fail verification");
+must(
+  tamperedOutcome.ok === false && tamperedOutcome.reason.startsWith("Changed.") && tamperedOutcome.reason.includes("avow.payload_hash_mismatch"),
+  "verify.js: tampered payload did not fail verification or lost its plain-English result",
+);
 const tamperedFromInvalid = tamperPayloadText("{not-json");
 must(tamperedFromInvalid.approved_by === "mallory", "verify.js: tamperPayloadText did not recover cleanly from malformed JSON");
 

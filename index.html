@@ -3,29 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avow — signed JSON receipts anyone can verify offline</title>
-<meta name="description" content="Avow signs a JSON record into a receipt anyone can verify offline. Python and TypeScript, Ed25519 signatures, no server, MIT licensed.">
+<title>Avow: signed JSON receipts anyone can check offline</title>
+<meta name="description" content="Avow signs a JSON record so anyone can later check that it wasn’t changed and who signed it. Works offline, from Python or TypeScript. Free, MIT license.">
 <link rel="canonical" href="https://avow.gainratio.com/">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Avow — signed JSON receipts anyone can verify offline">
-<meta property="og:description" content="Turn a JSON record into a portable, tamper-evident receipt. Verify it with a public key, no server and no network.">
+<meta property="og:title" content="Avow: signed JSON receipts anyone can check offline">
+<meta property="og:description" content="Sign a record today. Later, anyone can check on their own computer that it wasn’t changed and that you signed it.">
 <meta property="og:url" content="https://avow.gainratio.com/">
 <meta property="og:image" content="https://avow.gainratio.com/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Avow — signed JSON receipts anyone can verify offline">
-<meta name="twitter:description" content="Turn a JSON record into a portable, tamper-evident receipt. Verify it with a public key, no server and no network.">
+<meta name="twitter:title" content="Avow: signed JSON receipts anyone can check offline">
+<meta name="twitter:description" content="Sign a record today. Later, anyone can check on their own computer that it wasn’t changed and that you signed it.">
 <meta name="twitter:image" content="https://avow.gainratio.com/assets/og-image.png">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/site.css?v=20261107">
+<link rel="stylesheet" href="/assets/site.css?v=20270101">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareSourceCode",
   "name": "Avow",
-  "description": "Sign a JSON record into a receipt anyone can verify offline.",
+  "description": "Avow signs a JSON record so anyone can check offline that it wasn’t changed and who signed it.",
   "codeRepository": "https://github.com/gainratio/avow",
   "programmingLanguage": ["Python", "TypeScript"],
   "license": "https://opensource.org/license/mit",
@@ -64,89 +64,119 @@
 <main id="main">
   <section class="hero">
     <div class="wrap">
-      <p class="eyebrow">Open source · Python + TypeScript · MIT</p>
-      <h1>Receipts anyone can check offline.</h1>
-      <p class="lede">Avow turns a JSON record into a small signed file. Give the checker your public key once. They can confirm the record is unchanged — and who signed it — on their own machine, without a server, an account, or a network connection.</p>
+      <p class="eyebrow">Free and open source · Python and TypeScript</p>
+      <h1>Prove that nobody changed a record.</h1>
+      <p class="lede">An auditor asks who approved last spring’s release. It’s in your database, but how do they know nobody edited it since? With Avow, you sign the record on the day you make it. Later, anyone can check on their own computer, even offline, that it’s the same record and that you signed it.</p>
       <div class="hero-actions">
-        <a class="btn" href="#quickstart">Install and sign a record</a>
-        <a class="btn secondary" href="/docs/">Read the docs</a>
+        <a class="btn" href="#try">Try it on this page</a>
+        <a class="btn secondary" href="#quickstart">Install it</a>
       </div>
     </div>
   </section>
 
-  <section class="band" aria-labelledby="verify-heading">
+  <section class="band" id="try" aria-labelledby="verify-heading">
     <div class="wrap grid-2">
       <div>
-        <h2 id="verify-heading">Verify a real receipt in this page</h2>
-        <p>The receipt below is the example from the Avow README. “Verify” runs Ed25519 verification and the SHA-256 fingerprint check in your browser. “Tamper” changes one value and verifies again. No data leaves this page.</p>
-        <ul class="checks">
-          <li>Public key and signature are embedded in the receipt.</li>
-          <li>The payload is canonicalised with RFC 8785 before it is checked.</li>
-          <li>A changed byte changes the hash and the signature check fails.</li>
-        </ul>
-        <p><a href="https://github.com/gainratio/avow">Read the implementation</a> before trusting the demo.</p>
+        <h2 id="verify-heading">Check a signed record</h2>
+        <p>Here’s a real record, signed with Avow. Press <strong>Check the record</strong> and your browser confirms that nobody has changed it. Then press <strong>Change the approver</strong>. Just one name changes, and the check fails.</p>
+        <p>You can also edit the text yourself. Nothing you type is sent anywhere.</p>
       </div>
       <div class="demo">
-        <div class="demo-head"><strong>avow.receipt/v1</strong><span>browser verifier</span></div>
-        <label class="skip" for="receipt-payload">Receipt payload JSON</label>
+        <div class="demo-head"><strong>Signed record</strong><span>checked in your browser</span></div>
+        <label class="skip" for="receipt-payload">The signed record, as JSON</label>
         <textarea id="receipt-payload" spellcheck="false"></textarea>
         <div class="demo-actions">
-          <button class="btn small" id="verify" type="button">Verify receipt</button>
-          <button class="btn small secondary" id="tamper" type="button">Tamper with it</button>
+          <button class="btn small" id="verify" type="button">Check the record</button>
+          <button class="btn small secondary" id="tamper" type="button">Change the approver</button>
           <button class="btn small secondary" id="reset" type="button">Reset</button>
         </div>
-        <p class="demo-result idle" id="demo-result" role="status" aria-live="polite">Press “Verify receipt” to check the signature.</p>
+        <p class="demo-result idle" id="demo-result" role="status" aria-live="polite">Press “Check the record” to start.</p>
       </div>
     </div>
   </section>
 
-  <section class="band alt" aria-labelledby="problem-heading">
+  <section class="band alt" aria-labelledby="how-heading">
     <div class="wrap">
-      <h2 id="problem-heading">A checksum is not a signature</h2>
-      <p class="muted">Teams often have to show later what they decided: that a release was approved, that tests passed, that a setting was what they say it was. Usually that record sits in a database or a log the team controls. An auditor, customer, or regulator has to take their word that nobody edited it.</p>
-      <p class="muted">A plain checksum does not fix that. Anyone who can change the record can recompute the checksum too. Avow gives the record a signature, so verification needs only a public key that was handed out ahead of time.</p>
+      <h2 id="how-heading">How it works</h2>
+      <div class="grid-3">
+        <div class="card"><span class="step">1</span><h3>You make two keys</h3><p>You sign with the private key, and keep it secret. Other people check with the public key, so give it to anyone who needs to check.</p></div>
+        <div class="card"><span class="step">2</span><h3>Avow signs your record</h3><p>You get one small file, called a receipt. It holds your record and your signature.</p></div>
+        <div class="card"><span class="step">3</span><h3>They check the receipt</h3><p>All they need is the receipt and your public key. If anything was changed, or someone else signed it, the check fails.</p></div>
+      </div>
+      <p class="muted">A plain checksum can’t do this. Anyone who edits the record can also make a new checksum. Your signature can only be made with your private key.</p>
     </div>
   </section>
 
   <section class="band" id="quickstart" aria-labelledby="quickstart-heading">
     <div class="wrap">
-      <h2 id="quickstart-heading">Try it in four commands</h2>
-      <p>Python 3.12 or newer. Install the CLI extra, create a key, sign a record, and verify it.</p>
-      <pre><code>pip install "avow[cli]&gt;=0.5.3"
+      <h2 id="quickstart-heading">Install it and sign a record</h2>
+      <p>You need Python 3.12 or newer. The last four commands make your keys, write a record, sign it and check it.</p>
+      <pre><code>pip install "avow[cli]&gt;=0.6.0"
 
 avow keygen --out signing.key
 echo '{"release": "checkout-api 2.4.1", "approved_by": "dana", "tests_passed": true}' &gt; decision.json
 avow sign --payload decision.json --key signing.key --out receipt.json
 avow verify --receipt receipt.json --public-key signing.key.pub</code></pre>
+      <p>Each step prints one line when it works:</p>
       <pre class="tight"><code>avow.keygen.ok
 avow.sign.ok
 avow.verify.ok</code></pre>
-      <p>Then change the approver and verify again:</p>
+      <p>Now change the approver and check again:</p>
       <pre><code>sed 's/dana/mallory/' receipt.json &gt; tampered.json
 avow verify --receipt tampered.json --public-key signing.key.pub
 echo "exit code: $?"</code></pre>
       <pre class="tight"><code>avow.payload_hash_mismatch
 exit code: 2</code></pre>
-      <div class="hero-actions"><a class="btn" href="/docs/">Full getting started</a><a class="btn secondary" href="/examples/">More examples</a></div>
+      <div class="hero-actions"><a class="btn" href="/docs/">Read the docs</a><a class="btn secondary" href="/examples/">See more examples</a></div>
+    </div>
+  </section>
+
+  <section class="band alt" aria-labelledby="languages-heading">
+    <div class="wrap">
+      <h2 id="languages-heading">Use it from your own code</h2>
+      <p class="muted">Python and TypeScript read and write the same receipts, so you can sign in one and check in the other.</p>
+      <div class="grid-2">
+        <div class="card"><h3>Python: sign and check</h3><pre><code>from avow import generate_signing_key, public_key_hex, sign_payload, verify_receipt
+
+private_key = generate_signing_key()
+public_key = public_key_hex(private_key)
+receipt = sign_payload({"decision": "approved"}, private_key)
+verify_receipt(receipt, expected_public_key=public_key)</code></pre><p><a href="/examples/#python">Python examples</a></p></div>
+        <div class="card"><h3>TypeScript: check the receipt you just made</h3><pre><code>import { readFile } from "node:fs/promises";
+import { verifySignature } from "@gainratio/avow";
+
+const receipt = JSON.parse(await readFile("receipt.json", "utf8"));
+const publicKey = (await readFile("signing.key.pub", "utf8")).trim();
+await verifySignature(receipt, publicKey); // throws if anything changed</code></pre><p>Install it with <code>npm install @gainratio/avow</code>. <a href="/examples/#typescript">TypeScript examples</a></p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="limits-heading">
+    <div class="wrap">
+      <h2 id="limits-heading">What Avow doesn’t do</h2>
+      <div class="grid-3">
+        <div class="card"><h3>It doesn’t prove the record is true</h3><p>Someone can sign a false statement, and the signature will still be valid.</p></div>
+        <div class="card"><h3>It doesn’t prove when it was signed</h3><p>A receipt has no trusted date, and a valid one passes every time it is shown.</p></div>
+        <div class="card"><h3>It doesn’t hide anything</h3><p>The record is plain text inside the receipt. Remove secrets before you sign.</p></div>
+      </div>
     </div>
   </section>
 
   <section class="band alt" aria-labelledby="anatomy-heading">
     <div class="wrap grid-2">
       <div>
-        <h2 id="anatomy-heading">What is inside a receipt</h2>
-        <p>A receipt is ordinary JSON. The payload stays readable; the signature proves it has not changed.</p>
+        <h2 id="anatomy-heading">Technical details: what is in a receipt</h2>
         <table>
           <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
           <tbody>
-            <tr><td><code>schema</code></td><td><code>avow.receipt/v1</code></td></tr>
-            <tr><td><code>payload</code></td><td>Your JSON record, in plain text</td></tr>
-            <tr><td><code>payload_hash</code></td><td>SHA-256 of the RFC 8785 canonical payload</td></tr>
-            <tr><td><code>public_key</code></td><td>Ed25519 public key that signed it</td></tr>
+            <tr><td><code>schema</code></td><td>The format version, <code>avow.receipt/v1</code></td></tr>
+            <tr><td><code>payload</code></td><td>Your JSON record</td></tr>
+            <tr><td><code>payload_hash</code></td><td>SHA-256 fingerprint of the record</td></tr>
+            <tr><td><code>public_key</code></td><td>Ed25519 public key of whoever signed it</td></tr>
             <tr><td><code>signature</code></td><td>64-byte Ed25519 signature</td></tr>
           </tbody>
         </table>
-        <div class="note">Receipts are not encrypted. If the record contains a secret, encrypt or redact it before signing. Avow proves integrity and signer identity, not confidentiality.</div>
       </div>
       <div>
         <pre><code>{
@@ -160,41 +190,7 @@ exit code: 2</code></pre>
   "public_key": "47c7e147…",
   "signature": "20e8b0a7…"
 }</code></pre>
-        <h3 class="spaced">Why canonical JSON?</h3>
-        <p>Two JSON documents can mean the same thing but have different whitespace or key order. RFC 8785 (JCS) defines one canonical byte sequence, so the signature is stable across languages and implementations.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="band" aria-labelledby="languages-heading">
-    <div class="wrap">
-      <h2 id="languages-heading">Python and TypeScript, same receipts</h2>
-      <div class="grid-3">
-        <div class="card"><span class="step">PYTHON</span><h3>Library</h3><pre><code>from avow import generate_signing_key, public_key_hex, sign_payload, verify_receipt
-
-private_key = generate_signing_key()
-public_key = public_key_hex(private_key)
-receipt = sign_payload({"decision": "approved"}, private_key)
-verify_receipt(receipt, expected_public_key=public_key)</code></pre><p><a href="/examples/#python">Python examples</a></p></div>
-        <div class="card"><span class="step">CLI</span><h3>Keygen, sign, verify</h3><pre><code>avow keygen --out signing.key
-avow sign --payload decision.json \
-  --key signing.key --out receipt.json
-avow verify --receipt receipt.json \
-  --public-key signing.key.pub</code></pre><p><a href="/docs/#cli">CLI reference</a></p></div>
-        <div class="card"><span class="step">TYPESCRIPT</span><h3>Read and write receipts</h3><pre><code>import { verifySignature } from "@gainratio/avow";
-
-await verifySignature(receipt, pinnedPublicKey);</code></pre><p><a href="/examples/#typescript">TypeScript examples</a></p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="band alt" aria-labelledby="limits-heading">
-    <div class="wrap">
-      <h2 id="limits-heading">What Avow does not do</h2>
-      <div class="grid-3">
-        <div class="card"><h3>Not a timestamp authority</h3><p>The receipt proves who signed a record and that it has not changed. It does not independently prove when it was signed.</p></div>
-        <div class="card"><h3>Not encryption</h3><p>The payload is plain text. Use encryption or redaction first if the record is confidential.</p></div>
-        <div class="card"><h3>Not key management</h3><p>You generate and distribute keys. Losing a private key means you cannot sign new receipts with it; losing a public key means verifiers cannot check.</p></div>
+        <p>Avow signs the record in one fixed form, defined by the RFC 8785 standard. Spacing and key order don’t matter, and Python and TypeScript always agree.</p>
       </div>
     </div>
   </section>
@@ -202,16 +198,14 @@ await verifySignature(receipt, pinnedPublicKey);</code></pre><p><a href="/exampl
   <section class="band faq" aria-labelledby="faq-heading">
     <div class="wrap">
       <h2 id="faq-heading">Questions</h2>
-      <h3>Do verifiers need to install Avow?</h3>
-      <p>The CLI and Python library can verify locally. The receipt format is documented, so an independent implementation can verify with the same Ed25519 and RFC 8785 rules.</p>
-      <h3>What happens if one value changes?</h3>
-      <p>The canonical payload hash changes, so <code>avow verify</code> exits with <code>avow.payload_hash_mismatch</code> (exit code 2). A valid signature over a different payload still fails the expected hash.</p>
-      <h3>Can I verify with someone else’s key?</h3>
-      <p>Yes. Verification takes the expected public key. A receipt signed by a different key is refused with <code>avow.signer_mismatch</code>.</p>
-      <h3>Which Python versions are supported?</h3>
-      <p>Python 3.12 or newer for the CLI and library. The TypeScript package targets Node 22.13+ and browsers.</p>
-      <h3>Is Avow a compliance product?</h3>
-      <p>No. It is an open-source integrity primitive. It can support an audit workflow, but it does not by itself make a process compliant.</p>
+      <h3>Does the person checking need to install Avow?</h3>
+      <p>No. Receipts follow published standards, so other software can check them too. The box at the top of this page uses only what is built into your browser.</p>
+      <h3>What if I lose the private key, or someone copies it?</h3>
+      <p>If you lose it, old receipts still pass, but you need a new key to sign more. If someone copies it, they can sign as you. Make a new key and tell everyone to stop trusting the old one.</p>
+      <h3>Which versions are current?</h3>
+      <p>Python has 0.6.0 (Python 3.12 or newer). TypeScript has 0.5.3 (Node 22.13 or newer, and browsers). Each can check the other’s receipts.</p>
+      <h3>Does using Avow make us compliant?</h3>
+      <p>No. Signed records can help in an audit, but no tool makes a process compliant on its own.</p>
     </div>
   </section>
 </main>
@@ -222,6 +216,6 @@ await verifySignature(receipt, pinnedPublicKey);</code></pre><p><a href="/exampl
     <span><a href="https://github.com/gainratio/avow">GitHub</a> · <a href="https://pypi.org/project/avow/">PyPI</a> · <a href="https://www.npmjs.com/package/@gainratio/avow">npm</a> · <a href="https://open-source.gainratio.com/">Open source</a></span>
   </div>
 </footer>
-<script type="module" src="/assets/verify.js"></script>
+<script type="module" src="/assets/verify.js?v=20270101"></script>
 </body>
 </html>

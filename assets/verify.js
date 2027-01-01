@@ -31,10 +31,18 @@ export async function digest(payload) {
   return `sha256:${toHex(await crypto.subtle.digest("SHA-256", bytes))}`;
 }
 
+/** Enough of a long hex value to recognise it, short enough for a phone screen. */
+const SHOWN_CHARS = 20;
+
+function shorten(value) {
+  return `${value.slice(0, SHOWN_CHARS)}…`;
+}
+
 export async function verify(payload) {
   const fingerprint = await digest(payload);
+  const shown = shorten(fingerprint);
   if (fingerprint !== SAMPLE.payload_hash) {
-    return { ok: false, reason: `payload hash mismatch\nreceipt says  ${SAMPLE.payload_hash}\ncomputed      ${fingerprint}` };
+    return { ok: false, reason: `Changed. This is not the record that was signed.\navow.payload_hash_mismatch\nsigned       ${shorten(SAMPLE.payload_hash)}\nthis record  ${shown}` };
   }
   try {
     const key = await crypto.subtle.importKey("raw", fromHex(SAMPLE.public_key), { name: "Ed25519" }, false, ["verify"]);
@@ -45,10 +53,10 @@ export async function verify(payload) {
       new TextEncoder().encode(canonical(payload)),
     );
     return valid
-      ? { ok: true, reason: `avow.verify.ok\nfingerprint  ${fingerprint}\nsigner       ${SAMPLE.public_key.slice(0, 16)}…` }
-      : { ok: false, reason: "signature does not match the public key" };
+      ? { ok: true, reason: `Unchanged. This is exactly the record that was signed.\navow.verify.ok\nfingerprint  ${shown}\nsigned with  key ${shorten(SAMPLE.public_key)}` }
+      : { ok: false, reason: "Not valid. The signature does not match the public key." };
   } catch (error) {
-    return { ok: false, reason: `webcrypto: ${error instanceof Error ? error.message : String(error)}` };
+    return { ok: false, reason: `This browser could not run the check: ${error instanceof Error ? error.message : String(error)}` };
   }
 }
 
@@ -78,10 +86,10 @@ if (typeof document !== "undefined") {
 
   async function run(payload) {
     if (!globalThis.crypto?.subtle) {
-      setResult("bad", "This browser does not expose WebCrypto.");
+      setResult("bad", "This browser cannot check signatures (it has no WebCrypto).");
       return;
     }
-    setResult("idle", "Verifying…");
+    setResult("idle", "Checking…");
     const outcome = await verify(payload);
     setResult(outcome.ok ? "ok" : "bad", outcome.reason);
   }
@@ -90,7 +98,7 @@ if (typeof document !== "undefined") {
     try {
       return JSON.parse(input.value);
     } catch (error) {
-      setResult("bad", `Not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+      setResult("bad", `That text is not valid JSON, so there is nothing to check: ${error instanceof Error ? error.message : String(error)}`);
       return undefined;
     }
   }
@@ -107,6 +115,6 @@ if (typeof document !== "undefined") {
   });
   resetButton.addEventListener("click", () => {
     input.value = JSON.stringify(SAMPLE.payload, null, 2);
-    setResult("idle", "Receipt restored. Verify it again.");
+    setResult("idle", "The original record is back. Check it again.");
   });
 }
