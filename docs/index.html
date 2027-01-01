@@ -125,12 +125,12 @@ await verifySignature(receipt, pinnedPublicKey);</code></pre>
     <table>
       <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
       <tbody>
-        <tr><td><code>avow.payload_hash_mismatch</code></td><td>The record doesn’t match the fingerprint in the receipt, so something was changed after signing.</td></tr>
-        <tr><td><code>avow.signer_mismatch</code></td><td>The receipt names a different key from the one you supplied.</td></tr>
-        <tr><td><code>avow.signature_invalid</code></td><td>The receipt names the right key, but the signature doesn’t match the record.</td></tr>
-        <tr><td><code>avow.receipt_schema_mismatch</code></td><td>The receipt names a format version that this release doesn’t know.</td></tr>
-        <tr><td><code>avow.key_permissions_insecure</code></td><td>Other users on the machine can read the private key file. Run <code>chmod 600</code> on it.</td></tr>
-        <tr><td><code>avow.ledger_recovery_required</code></td><td>The ledger and its head file disagree. Stop and investigate before adding anything.</td></tr>
+        <tr><td><code>avow.<wbr>payload_<wbr>hash_<wbr>mismatch</code></td><td>The record doesn’t match the fingerprint in the receipt, so something was changed after signing.</td></tr>
+        <tr><td><code>avow.<wbr>signer_<wbr>mismatch</code></td><td>The receipt names a different key from the one you supplied.</td></tr>
+        <tr><td><code>avow.<wbr>signature_<wbr>invalid</code></td><td>The receipt names the right key, but the signature doesn’t match the record.</td></tr>
+        <tr><td><code>avow.<wbr>receipt_<wbr>schema_<wbr>mismatch</code></td><td>The receipt names a format version that this release doesn’t know.</td></tr>
+        <tr><td><code>avow.<wbr>key_<wbr>permissions_<wbr>insecure</code></td><td>Other users on the machine can read the private key file. Run <code>chmod 600</code> on it.</td></tr>
+        <tr><td><code>avow.<wbr>ledger_<wbr>recovery_<wbr>required</code></td><td>The ledger and its head file disagree. Stop and investigate before adding anything.</td></tr>
       </tbody>
     </table>
     <p>These are the common ones. All the library’s errors are in <a href="https://github.com/gainratio/avow/blob/main/src/avow/errors.py">errors.py</a>.</p>
