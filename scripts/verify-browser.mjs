@@ -20,7 +20,7 @@ const TOO_BIG = 6 * 1024 * 1024;
 const LONG_TEXT = 1_300_000; // letters. Safari's engine gives up on some patterns before this, and doesn't say so
 const TIME_TO_SHOW = 300; // milliseconds: long enough for a late answer to appear, or for a form to be sent
 const TIME_TO_ANSWER = 10_000; // milliseconds: a slow computer needs a while for the longest receipts
-const CANT_READ = /WebKitBlobResource/; // Safari's own note in the console about a file that has changed
+const CANT_READ_AGAIN = /^Failed to load resource/; // what Safari notes in the console when a file has changed
 
 const vectors = (name) => JSON.parse(readFileSync(`scripts/vectors/${name}.json`, "utf8"));
 const tricks = vectors("tricks");
@@ -80,11 +80,11 @@ function requestsFrom(page) {
 }
 
 /** Opens the home page, does something there, and makes sure that nothing was sent and nothing went wrong. */
-async function visit(browser, use, { viewport = SCREENS.desktop, without = () => {} } = {}) {
+async function visit(browser, use, { viewport = SCREENS.desktop, without = () => {}, expected } = {}) {
   const page = await browser.newPage({ viewport });
   const problems = [];
   page.on("pageerror", (error) => problems.push(error.message));
-  page.on("console", (message) => message.type() === "error" && !CANT_READ.test(message.text()) && problems.push(message.text()));
+  page.on("console", (message) => message.type() === "error" && !expected?.test(message.text()) && problems.push(message.text()));
   await page.addInitScript(without);
   await page.goto(site.url);
   const sent = requestsFrom(page);
@@ -457,7 +457,7 @@ for (const [name, engine] of Object.entries(ENGINES)) {
     test("takes a key with spaces in it", () => visit(browser, takesAKeyWithSpaces));
     test("refuses files it can't read", () => visit(browser, refusesFilesItCannotRead));
     test("opens a new file with the same name", () => visit(browser, opensAReplacedFile));
-    test("never passes a file that was edited after it was opened", () => visit(browser, neverPassesAnEditedFile));
+    test("never passes a file that was edited after it was opened", () => visit(browser, neverPassesAnEditedFile, { expected: CANT_READ_AGAIN }));
     test("takes a file that is dropped or pasted on the text", () => visit(browser, takesAFileOnTheText));
     test("puts the old answer away when somebody does something else", () => visit(browser, putsTheOldAnswerAway));
     test("refuses a false copy in front of the signed one, however long it is", () => visit(browser, refusesAFalseCopy));
