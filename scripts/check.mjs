@@ -48,7 +48,8 @@ must(hasHttpsUrl(llms, "github.com", "/gainratio/avow"), "llms.txt missing githu
 const home = readFileSync(join(root, "index.html"), "utf8");
 const sentence = home.match(/<meta name="description" content="([^"]+)"/)?.[1] ?? "";
 const copies = home.split(sentence).length - 1;
-must(copies === 5, `index.html: ${copies} copies of the description; needs 5 (description, og, twitter, JSON-LD, first screen)`);
+must(copies === 4, `index.html: ${copies} copies of the description; needs 4 (description, og, twitter, JSON-LD)`);
+must(home.includes(`<strong>Avow</strong> is a${sentence.slice(1)}`), "index.html: the first screen doesn't say what Avow is in the words of the description");
 must(llms.includes(`\n> ${sentence}`), "llms.txt: doesn't start with the home page's description");
 must(readFileSync(join(root, "README.md"), "utf8").includes(`\n> ${sentence}`), "README.md: missing the home page's description");
 

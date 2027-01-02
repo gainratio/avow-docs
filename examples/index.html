@@ -51,6 +51,7 @@
     <p class="lede">These run against the packages on PyPI and npm. The output under each one is what it really prints. The command-line ones need macOS or Linux.</p>
 
     <h2 id="cli">Command line: sign a record</h2>
+    <p>If your terminal can’t find <code>pip</code>, or says <code>externally-managed-environment</code>, <a href="/docs/#install">make a virtual environment first</a>.</p>
     <pre><code>pip install "avow[cli]&gt;=0.6.0"
 
 avow keygen <span class="opt">--out signing.key</span>

@@ -57,7 +57,7 @@
     <h2 id="install">Install</h2>
     <p>For Python 3.12 or newer. This installs the library and the <code>avow</code> command:</p>
     <pre><code>pip install "avow[cli]&gt;=0.6.0"</code></pre>
-    <p>If pip says <code>externally-managed-environment</code>, as it does with Homebrew’s Python, make a virtual environment and run it again:</p>
+    <p>If your terminal can’t find <code>pip</code>, or says <code>externally-managed-environment</code>, make a virtual environment first:</p>
     <pre><code>python3 -m venv .venv
 source .venv/bin/activate</code></pre>
     <p>For the library alone:</p>
@@ -109,8 +109,8 @@ except AvowError as error:
 from avow import SignedReceipt, read_public_key, verify_receipt
 from avow.canonical import JsonValue
 
-text = Path("receipt.json").read_text()
-receipt = SignedReceipt[JsonValue].model_validate_json(text)
+data = Path("receipt.json").read_bytes()
+receipt = SignedReceipt[JsonValue].model_validate_json(data)
 verify_receipt(receipt, expected_public_key=read_public_key(Path("signing.key.pub")))
 print(receipt.payload)</code></pre>
     <p>It prints the record. Don’t read the file as your own Pydantic model yet, because <a href="/security/#known-problems">a changed file could pass</a>.</p>
