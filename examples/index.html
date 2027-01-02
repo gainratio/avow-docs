@@ -52,7 +52,7 @@
 
     <h2 id="cli">Command line: sign a record</h2>
     <p>If your terminal can’t find <code>pip</code>, or says <code>externally-managed-environment</code>, <a href="/docs/#install">make a virtual environment first</a>.</p>
-    <pre><code>pip install "avow[cli]&gt;=0.6.0"
+    <pre><code>pip install <span class="opt">--upgrade</span> "avow[cli]"
 
 avow keygen <span class="opt">--out signing.key</span>
 echo '{"release": "checkout-api 2.4.1", "approved_by": "dana", "tests_passed": true}' &gt; record.json

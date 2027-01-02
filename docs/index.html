@@ -56,12 +56,12 @@
 
     <h2 id="install">Install</h2>
     <p>For Python 3.12 or newer. This installs the library and the <code>avow</code> command:</p>
-    <pre><code>pip install "avow[cli]&gt;=0.6.0"</code></pre>
+    <pre><code>pip install <span class="opt">--upgrade</span> "avow[cli]"</code></pre>
     <p>If your terminal can’t find <code>pip</code>, or says <code>externally-managed-environment</code>, make a virtual environment first:</p>
     <pre><code>python3 -m venv .venv
 source .venv/bin/activate</code></pre>
     <p>For the library alone:</p>
-    <pre><code>pip install avow</code></pre>
+    <pre><code>pip install <span class="opt">--upgrade</span> avow</code></pre>
     <p>For TypeScript, on Node 22.13 or newer:</p>
     <pre><code>npm install @gainratio/avow</code></pre>
     <div class="note">PyPI has version 0.6.0 and npm has 0.5.3. Both use the same receipt format, and both can check receipts from 0.4.x and older. The old npm name, <code>@edgeproc/avow</code>, is no longer updated.</div>
