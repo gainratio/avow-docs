@@ -43,6 +43,14 @@ for (const [, canonical] of pages) {
 must(hasHttpsUrl(llms, "open-source.gainratio.com", "/"), "llms.txt missing open-source.gainratio.com");
 must(hasHttpsUrl(llms, "github.com", "/gainratio/avow"), "llms.txt missing github.com/gainratio/avow");
 
+/* One sentence describes the project, word for word the same in every place. */
+const home = readFileSync(join(root, "index.html"), "utf8");
+const sentence = home.match(/<meta name="description" content="([^"]+)"/)?.[1] ?? "";
+const copies = home.split(sentence).length - 1;
+must(copies === 5, `index.html: ${copies} copies of the description; needs 5 (description, og, twitter, JSON-LD, first screen)`);
+must(llms.includes(`\n> ${sentence}`), "llms.txt: doesn't start with the home page's description");
+must(readFileSync(join(root, "README.md"), "utf8").includes(`\n> ${sentence}`), "README.md: missing the home page's description");
+
 must(robots.includes("Sitemap: https://avow.gainratio.com/sitemap.xml"), "robots.txt missing sitemap");
 for (const req of [
   "default-src 'none'",

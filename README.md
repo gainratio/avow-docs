@@ -1,12 +1,10 @@
 # avow.gainratio.com
 
-The website for [Avow](https://github.com/gainratio/avow): home page, documentation, examples, security page and changelog.
+The website for [Avow](https://github.com/gainratio/avow). You can check a signed record on it without installing anything.
 
-**What Avow does.** You approve a release and send the customer a record of it. It gets forwarded, copied into tickets and saved in someone else's system. Three months later, there is an argument about what you approved.
+> A Python and TypeScript library that signs a JSON record, such as an approval, so anyone can check offline that it's exactly what you signed.
 
-With Avow, you sign the record when you make it. The customer gets a small file, called a receipt, and your public key. They can check on their own computer, with no internet, that it is exactly what you signed. If one word was changed on the way, the check fails. One catch: nothing stops you signing a different version later. So send the receipt the same day, and the customer holds that day's version.
-
-**What is in this repo.** Plain HTML, CSS and one small script, which does two things on the home page. You can change a name in a signed record and see the check fail. And you can check a receipt that someone sent you, without installing anything. It all runs in your browser and sends nothing anywhere.
+The site is plain HTML, CSS and one small script. On the home page you can change a name in a signed record and see the check fail. You can also check a receipt, which is the signed file that someone sent you. It all runs in your own browser and sends nothing anywhere.
 
 ## Run it
 

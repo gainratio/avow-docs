@@ -1,6 +1,6 @@
-# Avow: signed JSON receipts anyone can check offline
+# Avow
 
-> Avow signs a JSON record and writes a receipt: one file with the record and its signature. Anyone with the signer's public key can check, without a server or network, that the record is exactly what was signed with that key. Whoever holds the private key can sign a different version later, and a receipt does not show when it was signed. Python (`avow` on PyPI, 0.6.0) and TypeScript (`@gainratio/avow` on npm, 0.5.3) read and write the same receipts. MIT license.
+> A Python and TypeScript library that signs a JSON record, such as an approval, so anyone can check offline that it's exactly what you signed. The signed file is called a receipt: it holds the record and its signature. To check one, you need the signer's public key. Whoever holds the private key can sign a different version later, and a receipt does not show when it was signed. The Python package (`avow` on PyPI, 0.6.0) and the TypeScript package (`@gainratio/avow` on npm, 0.5.3) read and write the same receipts. Free, MIT license.
 
 - Website: https://avow.gainratio.com/
 - Project page: https://open-source.gainratio.com/avow/
