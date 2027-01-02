@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avow examples — CLI, Python, and TypeScript</title>
-<meta name="description" content="Copyable Avow examples: sign and verify from the CLI, use the Python library, verify a receipt in TypeScript, and append to a hash-linked ledger.">
+<title>Avow examples: command line, Python and TypeScript</title>
+<meta name="description" content="Avow examples you can copy: sign and check a record, catch a changed one, use the Python and TypeScript libraries, and keep a ledger.">
 <link rel="canonical" href="https://avow.gainratio.com/examples/">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Avow examples — CLI, Python, and TypeScript">
-<meta property="og:description" content="Copyable signed-receipt examples for the CLI, Python, and TypeScript.">
+<meta property="og:title" content="Avow examples: command line, Python and TypeScript">
+<meta property="og:description" content="Examples you can copy for signing JSON records and checking receipts.">
 <meta property="og:url" content="https://avow.gainratio.com/examples/">
-<meta property="og:image" content="https://avow.gainratio.com/assets/og-image.png">
+<meta property="og:image" content="https://avow.gainratio.com/assets/og-image.png?v=3799a74d">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://avow.gainratio.com/assets/og-image.png">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/site.css?v=20261107">
+<meta name="twitter:image" content="https://avow.gainratio.com/assets/og-image.png?v=3799a74d">
+<link rel="icon" href="/assets/favicon.svg?v=cc6913c5" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css?v=ef38dcb8">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","headline":"Avow examples","description":"CLI, Python, and TypeScript examples for signed JSON receipts.","url":"https://avow.gainratio.com/examples/","author":{"@type":"Organization","name":"GainRatio"}}
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Avow examples","description":"Command line, Python and TypeScript examples for signed JSON receipts.","url":"https://avow.gainratio.com/examples/","author":{"@type":"Organization","name":"GainRatio"}}
 </script>
 </head>
 <body>
@@ -39,56 +39,61 @@
 <main id="main" class="wrap docs-layout">
   <nav class="docs-nav" aria-label="Examples">
     <h2>Examples</h2>
-    <a href="#cli">CLI</a>
+    <a href="#cli">Command line</a>
+    <a href="#tamper">A changed record</a>
     <a href="#python">Python</a>
     <a href="#typescript">TypeScript</a>
     <a href="#ledger">Ledger</a>
-    <a href="#tamper">Tamper detection</a>
   </nav>
   <div class="docs-body">
     <p class="eyebrow">Examples</p>
-    <h1>Copy, run, verify.</h1>
-    <p class="lede">Every example below uses the public Avow API. The expected output is the output the project tests, not an illustration.</p>
+    <h1>Avow examples you can copy</h1>
+    <p class="lede">These run against the packages on PyPI and npm. The output under each one is what it really prints. The command-line ones need macOS or Linux.</p>
 
-    <h2 id="cli">CLI: a release decision</h2>
-    <pre><code>pip install "avow[cli]&gt;=0.5.3"
+    <h2 id="cli">Command line: sign a record</h2>
+    <p>If your terminal can’t find <code>pip</code>, or says <code>externally-managed-environment</code>, <a href="/docs/#install">make a virtual environment first</a>.</p>
+    <pre><code>pip install <span class="opt">--upgrade</span> "avow[cli]"
 
-avow keygen --out signing.key
-cat &gt; decision.json &lt;&lt;'JSON'
-{"release":"checkout-api 2.4.1","approved_by":"dana","tests_passed":true}
-JSON
-avow sign --payload decision.json --key signing.key --out receipt.json
-avow verify --receipt receipt.json --public-key signing.key.pub</code></pre>
+avow keygen <span class="opt">--out signing.key</span>
+echo '{"release": "checkout-api 2.4.1", "approved_by": "dana", "tests_passed": true}' &gt; record.json
+avow sign <span class="opt">--payload record.json</span> <span class="opt">--key signing.key</span> <span class="opt">--out receipt.json</span>
+avow verify <span class="opt">--receipt receipt.json</span> <span class="opt">--public-key signing.key.pub</span></code></pre>
     <pre><code>avow.keygen.ok
 avow.sign.ok
 avow.verify.ok</code></pre>
-    <p>Give the verifier only <code>signing.key.pub</code>. Keep <code>signing.key</code> on the signing machine.</p>
+    <p>The person who checks it needs two files. Send them <code>signing.key.pub</code> first, on its own, and then <code>receipt.json</code>. If the two come together, someone could have faked both. Keep <code>signing.key</code> to yourself. If they don’t have Avow, they can <a href="/#check">check the receipt in their browser</a>.</p>
 
-    <h2 id="python">Python: library only</h2>
+    <h2 id="tamper">Command line: catch a changed record</h2>
+    <p>This continues from the example above. It changes the approver’s name inside the receipt and checks it again.</p>
+    <pre><code>sed 's/dana/mallory/' receipt.json &gt; tampered.json
+avow verify <span class="opt">--receipt tampered.json</span> <span class="opt">--public-key signing.key.pub</span>
+echo "exit code: $?"</code></pre>
+    <pre><code>avow.payload_hash_mismatch
+exit code: 2</code></pre>
+
+    <h2 id="python">Python library</h2>
+    <p>This needs only <code>pip install avow</code>. Save it as <code>example.py</code> and run <code>python example.py</code>.</p>
     <pre><code>from avow import generate_signing_key, public_key_hex, sign_payload, verify_receipt
 from avow.errors import AvowError
 
 private_key = generate_signing_key()
 public_key = public_key_hex(private_key)
 
-receipt = sign_payload(
-    {"service": "checkout-api", "decision": "approved"},
-    private_key,
-)
+record = {"release": "checkout-api 2.4.1", "approved_by": "dana"}
+receipt = sign_payload(record, private_key)
 verify_receipt(receipt, expected_public_key=public_key)
-print("original: verified")
+print("original: nothing was changed")
 
-altered = receipt.model_copy(
-    update={"payload": {"service": "checkout-api", "decision": "rejected"}}
-)
+changed = receipt.model_copy(update={"payload": record | {"approved_by": "mallory"}})
 try:
-    verify_receipt(altered, expected_public_key=public_key)
+    verify_receipt(changed, expected_public_key=public_key)
 except AvowError as error:
-    print("altered:", error.code)</code></pre>
-    <pre><code>original: verified
-altered: avow.payload_hash_mismatch</code></pre>
+    print("changed:", error.code)</code></pre>
+    <pre><code>original: nothing was changed
+changed: avow.payload_hash_mismatch</code></pre>
 
-    <h2 id="typescript">TypeScript: sign and verify</h2>
+    <h2 id="typescript">TypeScript: sign and check</h2>
+    <p>Run <code>npm install @gainratio/avow</code>, save this as <code>example.mjs</code>, and run <code>node example.mjs</code>.</p>
     <pre><code>import {
   generateSeedHex,
   publicKeyHex,
@@ -96,32 +101,31 @@ altered: avow.payload_hash_mismatch</code></pre>
   verifySignature,
 } from "@gainratio/avow";
 
-const seed = generateSeedHex();
-const pinned = await publicKeyHex(seed);
-const receipt = await signPayload({ artifact: "sha256:abc" }, seed);
-await verifySignature(receipt, pinned);
-console.log("avow.verify.ok");</code></pre>
-    <p><code>verifySignature</code> takes the public key from your configuration, never from the receipt. A receipt signed by a different key fails with the signer mismatch error.</p>
+const seed = generateSeedHex(); // your private key
+const publicKey = await publicKeyHex(seed);
 
-    <h2 id="ledger">Ledger: ordered evidence</h2>
-    <pre><code>avow ledger append --receipt receipt.json --ledger evidence.jsonl --head evidence.head
-avow ledger verify --ledger evidence.jsonl --head evidence.head --public-key signing.key.pub</code></pre>
+const record = { release: "checkout-api 2.4.1", approved_by: "dana" };
+const receipt = await signPayload(record, seed);
+await verifySignature(receipt, publicKey);
+console.log("nothing was changed");</code></pre>
+    <pre><code>nothing was changed</code></pre>
+    <p>The seed is your private key, so keep it secret. In real use, take the public key from your own settings and never from the receipt. If a different key signed the receipt, <code>verifySignature</code> throws an error with the code <code>avow.signer_mismatch</code>.</p>
+
+    <h2 id="ledger">Ledger: keep receipts in order</h2>
+    <p>This adds the receipt from the first example to a ledger, then checks the whole ledger.</p>
+    <pre><code>avow ledger append <span class="opt">--receipt receipt.json</span> <span class="opt">--ledger ledger.jsonl</span> <span class="opt">--head ledger.head</span>
+avow ledger verify <span class="opt">--ledger ledger.jsonl</span> <span class="opt">--head ledger.head</span> <span class="opt">--public-key signing.key.pub</span></code></pre>
     <pre><code>avow.ledger.append.ok
 avow.ledger.verify.ok</code></pre>
-    <p>The ledger adds order and a final head on top of individual receipt signatures. If an append fails after installing a head, the command exits <code>3</code> with <code>avow.ledger_recovery_required</code>; follow the recovery steps instead of retrying.</p>
+    <p>In real use, keep your own copy of <code>ledger.head</code> where nobody else can touch it, and check against that copy. <a href="/docs/#ledger">The docs explain why</a>.</p>
+    <p>If the first command exits with <code>3</code> and prints <code>avow.ledger_recovery_required</code>, don’t run it again. Follow the <a href="https://github.com/gainratio/avow/blob/main/docs/OPERATIONS.md#ledger-recovery">recovery steps</a>.</p>
 
-    <h2 id="tamper">Tamper detection</h2>
-    <pre><code>sed 's/dana/mallory/' receipt.json &gt; tampered.json
-avow verify --receipt tampered.json --public-key signing.key.pub
-echo "exit code: $?"</code></pre>
-    <pre><code>avow.payload_hash_mismatch
-exit code: 2</code></pre>
-    <p>Changing one character of the payload changes the canonical hash. The verifier refuses before accepting the signature, so a forger cannot reword the record and keep the original signature.</p>
-
-    <h2>More</h2>
-    <p>The repository contains a runnable evidence-loop example that proves the wheel outside the source tree:</p>
-    <pre><code>bash examples/run_evidence_loop.sh</code></pre>
-    <p><a href="https://github.com/gainratio/avow/tree/main/examples">Browse all examples on GitHub</a> · <a href="/docs/">Back to documentation</a></p>
+    <h2>Run the demo in the repository</h2>
+    <p>It signs a sample record, checks it, and shows that a changed copy is refused. You need <a href="https://docs.astral.sh/uv/">uv</a>, which installs Python for you. If you made a virtual environment for the examples above, run <code>deactivate</code> first.</p>
+    <pre><code>git clone https://github.com/gainratio/avow.git
+cd avow
+bash examples/run_evidence_loop.sh</code></pre>
+    <p><a href="https://github.com/gainratio/avow/tree/main/examples">The demo on GitHub</a> · <a href="/docs/">Documentation</a></p>
   </div>
 </main>
 

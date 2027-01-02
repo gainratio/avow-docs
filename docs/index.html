@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avow documentation — install, sign, verify</title>
-<meta name="description" content="Avow getting started: install the Python CLI, sign JSON records, verify receipts, use the Python and TypeScript libraries, and handle stable error codes.">
+<title>Avow documentation: install, sign and check receipts</title>
+<meta name="description" content="How to install Avow, sign a JSON record, check a receipt, use the Python and TypeScript libraries, and handle each error code.">
 <link rel="canonical" href="https://avow.gainratio.com/docs/">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Avow documentation — install, sign, verify">
-<meta property="og:description" content="Getting started with signed JSON receipts in Python and TypeScript.">
+<meta property="og:title" content="Avow documentation: install, sign and check receipts">
+<meta property="og:description" content="How to sign JSON records and check receipts from Python, TypeScript and the command line.">
 <meta property="og:url" content="https://avow.gainratio.com/docs/">
-<meta property="og:image" content="https://avow.gainratio.com/assets/og-image.png">
+<meta property="og:image" content="https://avow.gainratio.com/assets/og-image.png?v=3799a74d">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://avow.gainratio.com/assets/og-image.png">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/site.css?v=20261107">
+<meta name="twitter:image" content="https://avow.gainratio.com/assets/og-image.png?v=3799a74d">
+<link rel="icon" href="/assets/favicon.svg?v=cc6913c5" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css?v=ef38dcb8">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","headline":"Avow documentation","description":"Install Avow, sign JSON records, verify receipts, and handle errors.","url":"https://avow.gainratio.com/docs/","author":{"@type":"Organization","name":"GainRatio"},"isPartOf":{"@type":"SoftwareSourceCode","name":"Avow","url":"https://avow.gainratio.com/"}}
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Avow documentation","description":"How to install Avow, sign JSON records, check receipts and handle errors.","url":"https://avow.gainratio.com/docs/","author":{"@type":"Organization","name":"GainRatio"},"isPartOf":{"@type":"SoftwareSourceCode","name":"Avow","url":"https://avow.gainratio.com/"}}
 </script>
 </head>
 <body>
@@ -40,42 +40,50 @@
   <nav class="docs-nav" aria-label="Docs">
     <h2>Documentation</h2>
     <a href="#install" aria-current="page">Install</a>
-    <a href="#cli">CLI</a>
+    <a href="#cli">Command line</a>
     <a href="#python">Python</a>
     <a href="#typescript">TypeScript</a>
     <a href="#receipt">Receipt format</a>
     <a href="#errors">Error codes</a>
     <a href="#ledger">Ledger</a>
-    <a href="#operations">Operations</a>
+    <a href="#operations">Running it safely</a>
   </nav>
 
   <div class="docs-body">
     <p class="eyebrow">Documentation</p>
-    <h1>Sign a record. Verify it anywhere.</h1>
-    <p class="lede">Avow is a Python and TypeScript library for portable, tamper-evident JSON receipts. This page covers installation, the three core operations, and the rules that keep receipts verifiable across languages.</p>
+    <h1>Sign a record and check it later</h1>
+    <p class="lede">Avow turns a JSON record into a receipt: a small file that holds the record and a signature. Anyone with your public key can check it, with no server and no network.</p>
 
     <h2 id="install">Install</h2>
-    <p>Python 3.12 or newer. The library is <code>avow</code>; the command needs the <code>cli</code> extra.</p>
-    <pre><code>pip install "avow[cli]&gt;=0.5.3"</code></pre>
-    <p>For only the Python library:</p>
-    <pre><code>pip install avow</code></pre>
-    <p>TypeScript, Node 22.13 or newer:</p>
+    <p>For Python 3.12 or newer. This installs the library and the <code>avow</code> command:</p>
+    <pre><code>pip install <span class="opt">--upgrade</span> "avow[cli]"</code></pre>
+    <p>If your terminal can’t find <code>pip</code>, or says <code>externally-managed-environment</code>, make a virtual environment first:</p>
+    <pre><code>python3 -m venv .venv
+source .venv/bin/activate</code></pre>
+    <p>For the library alone:</p>
+    <pre><code>pip install <span class="opt">--upgrade</span> avow</code></pre>
+    <p>For TypeScript, on Node 22.13 or newer:</p>
     <pre><code>npm install @gainratio/avow</code></pre>
-    <div class="note">The older <code>@edgeproc/avow</code> package is deprecated. Version 0.5.3 of <code>@gainratio/avow</code> can verify receipts sealed by 0.4.x and older.</div>
+    <div class="note">PyPI has version 0.6.0 and npm has 0.5.3. Both use the same receipt format, and both can check receipts from 0.4.x and older. The old npm name, <code>@edgeproc/avow</code>, is no longer updated.</div>
 
-    <h2 id="cli">CLI</h2>
-    <p>Generate a signing key and its public verifier key:</p>
-    <pre><code>avow keygen --out signing.key</code></pre>
-    <p><code>signing.key</code> is the private key. Keep it private. <code>signing.key.pub</code> is the public key you give to verifiers ahead of time.</p>
-    <p>Sign a JSON file:</p>
-    <pre><code>avow sign --payload decision.json --key signing.key --out receipt.json</code></pre>
-    <p>Verify against the pinned public key:</p>
-    <pre><code>avow verify --receipt receipt.json --public-key signing.key.pub</code></pre>
-    <p>Successful commands print stable success lines and exit 0:</p>
+    <h2 id="cli">Command line</h2>
+    <p>These commands work on macOS and Linux. On Windows you can only check receipts for now, because the commands that write files (<code>keygen</code>, <code>sign</code> and <code>ledger append</code>) don’t work there yet.</p>
+    <p>Make a pair of keys:</p>
+    <pre><code>avow keygen <span class="opt">--out signing.key</span></code></pre>
+    <p><code>signing.key</code> is the private key. Keep it secret. <code>signing.key.pub</code> is the public key. Give it to the people who will check your receipts, before you send them any.</p>
+    <p>Put your record in a file. <a href="#receipt">Almost any JSON</a> will do:</p>
+    <pre><code>echo '{"release": "checkout-api 2.4.1", "approved_by": "dana"}' &gt; record.json</code></pre>
+    <p>Sign it:</p>
+    <pre><code>avow sign <span class="opt">--payload record.json</span> <span class="opt">--key signing.key</span> <span class="opt">--out receipt.json</span></code></pre>
+    <p>Check the receipt against the public key:</p>
+    <pre><code>avow verify <span class="opt">--receipt receipt.json</span> <span class="opt">--public-key signing.key.pub</span></code></pre>
+    <p>When <code>keygen</code>, <code>sign</code> and <code>verify</code> work, each prints one line to standard output and exits with <code>0</code>:</p>
     <pre><code>avow.keygen.ok
 avow.sign.ok
 avow.verify.ok</code></pre>
-    <p>Every refusal is a stable code on standard output, with no rejected JSON, key material, paths, or traceback. Ordinary validation and I/O failures exit <code>2</code>.</p>
+    <p>A command that fails prints one <a href="#errors">error code</a> to standard error and exits with <code>2</code>, or with <code>3</code> if <a href="#ledger">a ledger</a> needs repair. Scripts can rely on these codes. The output never includes your record, your keys or file paths.</p>
+    <p>People who don’t have Avow can <a href="/#check">check the receipt in their browser</a>.</p>
+    <div class="note">Known problem: Avow doesn’t notice when a field appears twice in a file. <a href="/security/#known-problems">What to do until this is fixed</a>.</div>
 
     <h2 id="python">Python</h2>
     <pre><code>from avow import generate_signing_key, public_key_hex, sign_payload, verify_receipt
@@ -83,15 +91,29 @@ from avow.errors import AvowError
 
 private_key = generate_signing_key()
 public_key = public_key_hex(private_key)
-receipt = sign_payload({"service": "checkout-api", "decision": "approved"}, private_key)
+record = {"release": "checkout-api 2.4.1", "approved_by": "dana"}
+
+receipt = sign_payload(record, private_key)
 verify_receipt(receipt, expected_public_key=public_key)
 
-altered = receipt.model_copy(update={"payload": {"service": "checkout-api", "decision": "rejected"}})
+changed = receipt.model_copy(update={"payload": record | {"approved_by": "mallory"}})
 try:
-    verify_receipt(altered, expected_public_key=public_key)
+    verify_receipt(changed, expected_public_key=public_key)
 except AvowError as error:
     print(error.code)</code></pre>
-    <p>The public key must come from your own configuration or distribution channel. Do not learn the expected key from the receipt you are checking; that would let a forger supply both halves.</p>
+    <p>It prints <code>avow.payload_hash_mismatch</code>, because the record was changed after signing.</p>
+    <p>Get the public key from your own settings or from the signer. Never read it from the receipt you are checking, because a forger can put their own key there.</p>
+    <p id="python-file">To check a receipt that arrived as a file:</p>
+    <pre><code>from pathlib import Path
+
+from avow import SignedReceipt, read_public_key, verify_receipt
+from avow.canonical import JsonValue
+
+data = Path("receipt.json").read_bytes()
+receipt = SignedReceipt[JsonValue].model_validate_json(data)
+verify_receipt(receipt, expected_public_key=read_public_key(Path("signing.key.pub")))
+print(receipt.payload)</code></pre>
+    <p>It prints the record. Don’t read the file as your own Pydantic model yet, because <a href="/security/#known-problems">a changed file could pass</a>.</p>
 
     <h2 id="typescript">TypeScript</h2>
     <pre><code>import {
@@ -101,57 +123,66 @@ except AvowError as error:
   verifySignature,
 } from "@gainratio/avow";
 
-const signingSeed = generateSeedHex();
-const pinnedPublicKey = await publicKeyHex(signingSeed);
-const receipt = await signPayload({ artifact: "sha256:abc" }, signingSeed);
-await verifySignature(receipt, pinnedPublicKey);</code></pre>
-    <p>The TypeScript package never reads key files. The signing seed is unencrypted hex held by the caller, so storage is the integrating application’s responsibility. There is no KMS/HSM seam in this package.</p>
+const seed = generateSeedHex(); // your private key
+const publicKey = await publicKeyHex(seed);
+const record = { release: "checkout-api 2.4.1", approved_by: "dana" };
+
+const receipt = await signPayload(record, seed);
+await verifySignature(receipt, publicKey);</code></pre>
+    <p>This prints nothing. If the record was changed or a different key signed it, <code>verifySignature</code> throws an error, and its <code>code</code> is one of the <a href="#errors">codes below</a>. If part of the receipt is missing, you may get a plain <code>TypeError</code> instead.</p>
+    <p>The seed is your private key. It’s the same key that Python uses, written as 64 hex characters. The package doesn’t read key files, but you can load one that the <code>avow</code> command made with <code>readFileSync("signing.key").toString("hex")</code>. The seed isn’t encrypted, so your app has to keep it safe. Keys in a key-management service (KMS) or hardware module (HSM) aren’t supported yet.</p>
 
     <h2 id="receipt">Receipt format</h2>
-    <p>A receipt is JSON with five fields:</p>
-    <table>
-      <thead><tr><th>Field</th><th>Type</th><th>Purpose</th></tr></thead>
-      <tbody>
-        <tr><td><code>schema</code></td><td>string</td><td><code>avow.receipt/v1</code>; absent only on legacy receipts</td></tr>
-        <tr><td><code>payload</code></td><td>JSON value</td><td>The record being protected, in plain text</td></tr>
-        <tr><td><code>payload_hash</code></td><td>string</td><td><code>sha256:</code> plus hex of the RFC 8785 canonical payload</td></tr>
-        <tr><td><code>public_key</code></td><td>hex string</td><td>Ed25519 public key</td></tr>
-        <tr><td><code>signature</code></td><td>hex string</td><td>Ed25519 signature over the canonical payload</td></tr>
-      </tbody>
-    </table>
-    <p>Canonicalisation matters: two JSON documents can represent the same object with different key order or whitespace. RFC 8785 (JCS) fixes one byte sequence so Python and TypeScript produce the same signature.</p>
-    <p>Supported payloads are I-JSON-compatible: objects, arrays, Unicode strings, finite numbers, booleans, and <code>null</code>. Integers must be within ±(2^53−1); encode larger exact quantities as strings. <code>NaN</code>, infinities, lone surrogates, and non-string keys are rejected before signing.</p>
+    <dl class="pairs">
+      <dt><code>schema</code></dt><dd>Text: <code>avow.receipt/v1</code>. Receipts from 0.4.x and older don’t have this field.</dd>
+      <dt><code>payload</code></dt><dd>Any JSON value: your record, in plain text.</dd>
+      <dt><code>payload_hash</code></dt><dd>Text: <code>sha256:</code> followed by the fingerprint of the record.</dd>
+      <dt><code>public_key</code></dt><dd>Hex text: the Ed25519 public key that matches the signing key.</dd>
+      <dt><code>signature</code></dt><dd>Hex text: the Ed25519 signature of the record.</dd>
+    </dl>
+    <p>The same JSON can be written with different spacing, or with its fields in another order. Avow rewrites the record in one fixed form before signing, defined by the RFC 8785 standard (JCS), so Python and TypeScript make the same signature.</p>
+    <p>A record can hold objects, arrays, text, finite numbers, booleans and <code>null</code>. Integers must be within ±(2^53−1); write larger ones as text. <code>NaN</code>, infinity, half a character (a lone surrogate) and field names that aren’t text are refused before signing. Don’t use the same field name twice in one object, because <a href="/security/#known-problems">only the last one counts</a>.</p>
 
     <h2 id="errors">Error codes</h2>
-    <table>
-      <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
-      <tbody>
-        <tr><td><code>avow.payload_hash_mismatch</code></td><td>The payload no longer matches the signed fingerprint.</td></tr>
-        <tr><td><code>avow.signer_mismatch</code></td><td>The receipt was signed by a different key than the one supplied.</td></tr>
-        <tr><td><code>avow.key_permissions_insecure</code></td><td>A signing-key file is readable by group or others.</td></tr>
-        <tr><td><code>avow.ledger_recovery_required</code></td><td>A ledger append failed after the head moved; do not retry blindly.</td></tr>
-      </tbody>
-    </table>
+    <dl class="pairs">
+      <dt><code>avow.payload_hash_mismatch</code></dt><dd>The record doesn’t match the fingerprint in the receipt, so a value was changed after signing.</dd>
+      <dt><code>avow.signer_mismatch</code></dt><dd>The receipt names a different key from the one you supplied.</dd>
+      <dt><code>avow.signature_invalid</code></dt><dd>The receipt names the right key, but the signature doesn’t match the record.</dd>
+      <dt><code>avow.receipt_schema_mismatch</code></dt><dd>The receipt names a format version that this release doesn’t know.</dd>
+      <dt><code>avow.input.invalid</code></dt><dd>The file isn’t a receipt, or part of it is missing. When you sign, it means the record isn’t valid JSON.</dd>
+      <dt><code>avow.canonicalization_failed</code></dt><dd>The record holds something that Avow can’t sign: <code>NaN</code>, infinity, an integer beyond ±(2^53−1), or half a character.</dd>
+      <dt><code>avow.file.error</code></dt><dd>A file can’t be read or written. Check its name and folder. <code>keygen</code> also prints this if the key file already exists, because it never overwrites one.</dd>
+      <dt><code>avow.ledger_configuration_invalid</code></dt><dd>The folder for a new key or ledger doesn’t exist, or you gave the same file twice in one command.</dd>
+      <dt><code>avow.command.invalid</code></dt><dd>The command is misspelled, or an option is missing.</dd>
+      <dt><code>avow.key.invalid</code></dt><dd>The key file doesn’t hold a valid key.</dd>
+      <dt><code>avow.key_permissions_insecure</code></dt><dd>The file’s permissions let other users read the private key. Run <code>chmod 600</code> on it.</dd>
+      <dt><code>avow.ledger_integrity</code></dt><dd>From <code>ledger verify</code>: the ledger doesn’t match the head file. An entry was added, removed, moved or changed.</dd>
+      <dt><code>avow.ledger_recovery_required</code></dt><dd>From <code>ledger append</code>: the ledger and its head file disagree. Find out why before you add anything.</dd>
+    </dl>
+    <p>These are the common ones. The rest of the library’s errors are in <a href="https://github.com/gainratio/avow/blob/main/src/avow/errors.py">errors.py</a>.</p>
 
-    <h2 id="ledger">Ledger</h2>
-    <p>Avow can append receipts to a hash-linked ledger and verify order and head:</p>
-    <pre><code>avow ledger append --receipt receipt.json --ledger evidence.jsonl --head evidence.head
-avow ledger verify --ledger evidence.jsonl --head evidence.head --public-key signing.key.pub</code></pre>
-    <p>Success lines are <code>avow.ledger.append.ok</code> and <code>avow.ledger.verify.ok</code>. A durable append whose head was not installed, or a later append against a mismatched head, exits <code>3</code> with <code>avow.ledger_recovery_required</code>.</p>
+    <h2 id="ledger">Ledger: a list of receipts in order</h2>
+    <p>One receipt can’t tell you that another one is missing. If that matters, for example because an auditor will ask for every approval from this year, keep your receipts in a ledger.</p>
+    <p>A ledger is a file that holds many receipts in order. Each entry is linked to the one before it. A small head file holds the number of entries and the fingerprint of the last one.</p>
+    <pre><code>avow ledger append <span class="opt">--receipt receipt.json</span> <span class="opt">--ledger ledger.jsonl</span> <span class="opt">--head ledger.head</span>
+avow ledger verify <span class="opt">--ledger ledger.jsonl</span> <span class="opt">--head ledger.head</span> <span class="opt">--public-key signing.key.pub</span></code></pre>
+    <p>These print <code>avow.ledger.append.ok</code> and <code>avow.ledger.verify.ok</code>.</p>
+    <p><strong>Keep your own copy of the head file where nobody else can touch it.</strong> Check against that copy to catch an entry that was added, removed or moved, or a value that was changed. Make a new copy each time you add an entry yourself. Without one, somebody who can rewrite both files can remove, repeat or reorder entries and the check will still pass, because the links between entries aren’t signed.</p>
+    <p>If the two files disagree, for example after a crash, adding an entry exits with <code>3</code> and prints <code>avow.ledger_recovery_required</code>. Don’t just run it again. Follow the <a href="https://github.com/gainratio/avow/blob/main/docs/OPERATIONS.md#ledger-recovery">recovery steps</a>.</p>
 
-    <h2 id="operations">Operations</h2>
-    <h3>Key handling</h3>
-    <p>The Python loader refuses a key file that is group- or world-readable. Generate keys on the machine that signs, distribute only the public key, and keep an offline copy of the private key.</p>
-    <h3>Replay protection</h3>
-    <p>A valid receipt verifies identically every time it is presented. Avow does not decide whether a receipt is fresh. If replay matters, sign your own nonce, audience, and expiry claims into the payload and check them after verification.</p>
-    <h3>What verification proves</h3>
-    <p>Verification proves the payload is unchanged and was signed by the caller-pinned key. It does not prove correctness, honesty, freshness, or wall-clock time. It is not encryption; the payload is readable.</p>
+    <h2 id="operations">Running it safely</h2>
+    <h3>Looking after keys</h3>
+    <p>Make the keys on the machine that signs, share only the public key, and keep an offline copy of the private key. On macOS and Linux, Avow refuses a private key file if its permissions let other users read it. It doesn’t look at access lists (ACLs), and it can’t check this on Windows.</p>
+    <h3>Reused receipts</h3>
+    <p>A valid receipt passes every time someone shows it. If yours must count only once or expire, see <a href="/security/#replay">reused receipts</a>.</p>
+    <h3>What a passing check means</h3>
+    <p>The record is exactly what was signed, with the key you expected. Whoever holds that key could also have signed a different version. The record may be wrong, old or incomplete, and anyone with the receipt can read it.</p>
 
     <h2>Next</h2>
     <ul>
-      <li><a href="/examples/">Copyable CLI, Python, and TypeScript examples</a></li>
-      <li><a href="/security/">Threat model and reporting</a></li>
-      <li><a href="https://github.com/gainratio/avow/blob/main/docs/ARCHITECTURE.md">Architecture</a> and <a href="https://github.com/gainratio/avow/blob/main/docs/OPERATIONS.md">operations</a></li>
+      <li><a href="/examples/">Examples to copy</a> for the command line, Python and TypeScript</li>
+      <li><a href="/security/">Security</a>: what a receipt proves, and how to report a problem</li>
+      <li>On GitHub: <a href="https://github.com/gainratio/avow/blob/main/docs/ARCHITECTURE.md">architecture</a> and the <a href="https://github.com/gainratio/avow/blob/main/docs/OPERATIONS.md">operations guide</a></li>
     </ul>
   </div>
 </main>

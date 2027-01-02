@@ -1,51 +1,50 @@
-# avow.gainratio.com — Documentation & Browser Receipt Verifier
+# avow.gainratio.com
 
-Static documentation site and live in-browser receipt verifier for [**Avow**](https://github.com/gainratio/avow) (`avow` on PyPI, `@gainratio/avow` on npm).
+The website for [Avow](https://github.com/gainratio/avow). You can check a signed record on it without installing anything.
 
-**What problem this solves.** When a team records an important decision — like approving a software release or passing a safety check — a plain database row or file checksum isn't enough, because anyone who edits the file can recompute the checksum too. Avow turns any JSON record into a portable signed receipt that anyone can verify on their own computer without an account, a server, or an internet connection.
+> A Python and TypeScript library that signs a JSON record, such as an approval, so anyone can check offline that it's exactly what you signed.
 
-**What this repo is.** The zero-backend web site served at [avow.gainratio.com](https://avow.gainratio.com/), including an interactive verifier on the home page where you can verify a real receipt, tamper with one field, and watch the signature check fail right inside your browser tab.
+The site is plain HTML, CSS and one small script. On the home page you can change a name in a signed record and see the check fail. You can also check a receipt, which is the signed file that someone sent you. It all runs in your own browser and sends nothing anywhere.
 
-## Run locally in one command
+## Run it
+
+You need Node 22 or newer.
 
 ```sh
-npm ci && npm run gate
+npm ci
+npx playwright install chromium firefox webkit   # first time only
+npm run gate
 ```
 
-That builds the clean `dist/` directory, checks every page's links and security headers, and opens a real headless Chromium browser to verify a sample receipt, tamper with it, and reset it with zero console errors.
+`npm run gate` builds the site into `dist/`, checks every page, tests the receipt checker, and uses the site in the browser engines behind Chrome, Firefox and Safari. To look at the site, serve that folder:
 
----
+```sh
+python3 -m http.server -d dist 8000   # then open http://localhost:8000
+```
 
-## Under the hood (for developers)
+## Technical details
 
-### Site map & architecture
-
-| Path | Purpose |
+| Path | What it is |
 |---|---|
-| `index.html` | Landing page + interactive browser receipt verifier (`assets/verify.js`) |
-| `docs/index.html` | Install, CLI (`keygen`, `sign`, `verify`, `ledger`), Python & TypeScript APIs, error codes |
-| `examples/index.html` | Copyable CLI, Python, TypeScript, ledger, and tamper-refusal examples |
-| `security/index.html` | Threat model, key-handling rules, caller-owned replay boundaries, private reporting |
-| `changelog/index.html` | Compatibility and release notes (`0.5.0`–`0.5.3`) |
-| `404.html` | Custom not-found page (`noindex,follow`, excluded from `sitemap.xml`) |
-| `llms.txt` | Structured plain-text index for AI coding assistants and search crawlers |
-| `_headers` | Strict Content-Security-Policy (`default-src 'none'; script-src 'self'`), HSTS, COOP/CORP |
-| `scripts/build.mjs` | Explicit allowlist copier into `dist/` (never leaks repo metadata) |
-| `scripts/check.mjs` | Static SEO, HTML structure, anchor, CSP, and WebCrypto unit gate |
-| `scripts/verify-browser.mjs` | Playwright Chromium e2e gate serving `dist/` with exact `_headers` CSP |
-| `scripts/live-probe.mjs` | Secret-free production probe (`https://avow.gainratio.com`) |
+| `index.html` | Home page with the demo and the receipt checker |
+| `docs/`, `examples/`, `security/`, `changelog/` | The other pages |
+| `404.html` | Shown for unknown addresses; not indexed |
+| `assets/verify.js` | The receipt checker. Makes the same checks as `avow verify` with the browser's built-in WebCrypto, and also refuses what the next version of Avow will refuse |
+| `llms.txt` | A plain-text summary of the site for AI tools |
+| `_headers` | Security headers. The content security policy allows only files from this site and no network requests from the page |
+| `scripts/build.mjs` | Copies a fixed list of files into `dist/`. Add new public files to that list |
+| `scripts/check.mjs` | Checks titles, descriptions, links, structured data and headers. If you change a file in `assets/`, it tells you the new address to write, because browsers keep the old file for a year |
+| `scripts/vectors/` | The library's own test receipts, and `tricks.json`: receipts that fooled an earlier version of the checker |
+| `scripts/verify.test.mjs` | Tests the checker's code with those receipts |
+| `scripts/verify-browser.mjs` | Uses the site in three browsers, on a desktop and a phone screen, and tries to fool the checker |
+| `scripts/serve-dist.mjs` | Serves `dist/` with the real headers (all but one), for that test |
+| `scripts/live-probe.mjs` | Checks the live site (`npm run probe:live`) |
 
-### Cryptographic verification in the browser
-
-`assets/verify.js` is an ES module (`<script type="module" src="/assets/verify.js"></script>`) using the browser's built-in WebCrypto API (`crypto.subtle.digest("SHA-256", ...)` and `crypto.subtle.verify({ name: "Ed25519" }, ...)`) over RFC 8785 Canonical JSON (JCS — a deterministic byte ordering for JSON so key order and whitespace never alter signatures). No network calls (`connect-src 'none'`) and zero runtime npm dependencies ship to the browser.
-
-### Deploy
+Deploy:
 
 ```sh
 npm run gate
 npx wrangler pages deploy dist --project-name avow-docs --branch main
 ```
 
-- **Library source:** [github.com/gainratio/avow](https://github.com/gainratio/avow)
-- **Open-source hub:** [open-source.gainratio.com/avow/](https://open-source.gainratio.com/avow/)
-- **License:** [MIT](./LICENSE)
+Library source: [gainratio/avow](https://github.com/gainratio/avow). Project page: [open-source.gainratio.com/avow](https://open-source.gainratio.com/avow/). License: [MIT](./LICENSE).

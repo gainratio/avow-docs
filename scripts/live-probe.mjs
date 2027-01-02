@@ -79,7 +79,7 @@ for (const url of locs) {
   if ([...page.body.matchAll(/<h1[\s>]/gi)].length !== 1) {
     failures.push(`${url}: expected 1 <h1>`);
   }
-  if (url === `${BASE}/` && !/<script\s+type="module"\s+src="\/assets\/verify\.js"\s*><\/script>/.test(page.body)) {
+  if (url === `${BASE}/` && !/<script\s+type="module"\s+src="\/assets\/verify\.js(?:\?v=\w+)?"\s*><\/script>/.test(page.body)) {
     failures.push(`${url}: missing <script type="module" src="/assets/verify.js"></script>`);
   }
 }

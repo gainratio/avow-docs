@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avow security — threat model and reporting</title>
-<meta name="description" content="What Avow proves, what it does not, how to report a vulnerability, and the key-handling and replay boundaries operators must own.">
+<title>Avow security: what a receipt proves and what it doesn’t</title>
+<meta name="description" content="What an Avow receipt proves, what it doesn’t prove, how to look after your keys, and how to report a security problem privately.">
 <link rel="canonical" href="https://avow.gainratio.com/security/">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Avow security — threat model and reporting">
-<meta property="og:description" content="Avow proves integrity and a pinned signer. It is not encryption, a timestamp authority, or replay protection.">
+<meta property="og:title" content="Avow security: what a receipt proves and what it does not">
+<meta property="og:description" content="A valid receipt shows that the record is exactly what was signed, and with which key. It doesn’t date the record, hide it, or show that it is true.">
 <meta property="og:url" content="https://avow.gainratio.com/security/">
-<meta property="og:image" content="https://avow.gainratio.com/assets/og-image.png">
+<meta property="og:image" content="https://avow.gainratio.com/assets/og-image.png?v=3799a74d">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://avow.gainratio.com/assets/og-image.png">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/site.css?v=20261107">
+<meta name="twitter:image" content="https://avow.gainratio.com/assets/og-image.png?v=3799a74d">
+<link rel="icon" href="/assets/favicon.svg?v=cc6913c5" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css?v=ef38dcb8">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","headline":"Avow security","description":"Threat model, security boundaries, and vulnerability reporting for Avow.","url":"https://avow.gainratio.com/security/","author":{"@type":"Organization","name":"GainRatio"}}
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Avow security","description":"What an Avow receipt proves, its limits, key handling and how to report a vulnerability.","url":"https://avow.gainratio.com/security/","author":{"@type":"Organization","name":"GainRatio"}}
 </script>
 </head>
 <body>
@@ -29,6 +29,7 @@
       <a href="/docs/">Docs</a>
       <a href="/examples/">Examples</a>
       <a href="/security/" aria-current="page">Security</a>
+      <a href="/changelog/">Changelog</a>
       <a href="https://github.com/gainratio/avow">GitHub ↗</a>
       <a class="nav-cta" href="/docs/#install">Install</a>
     </nav>
@@ -39,64 +40,87 @@
   <nav class="docs-nav" aria-label="Security">
     <h2>Security</h2>
     <a href="#proves">What it proves</a>
-    <a href="#boundaries">Boundaries</a>
+    <a href="#known-problems">Known problems</a>
+    <a href="#boundaries">What it doesn’t</a>
     <a href="#keys">Keys</a>
-    <a href="#replay">Replay</a>
-    <a href="#supply">Supply chain</a>
-    <a href="#report">Report</a>
+    <a href="#replay">Reused receipts</a>
+    <a href="#supply">How releases are made</a>
+    <a href="#versions">Supported versions</a>
+    <a href="#report">Report a problem</a>
   </nav>
   <div class="docs-body">
     <p class="eyebrow">Security</p>
-    <h1>Integrity, with explicit boundaries.</h1>
-    <p class="lede">Avow is a small cryptographic primitive. The useful security review is not “is it encrypted?” but “what exactly does a valid receipt prove, and what is still the operator’s job?”</p>
+    <h1>What a receipt proves, and what it doesn’t</h1>
+    <p class="lede">A valid receipt tells you two things: the record is what was signed, and it was signed with the key you expected. If a value in the record was changed, the check fails. Nobody without the key can change a value and still pass.</p>
 
     <h2 id="proves">What a valid receipt proves</h2>
     <ul class="checks">
-      <li>The payload is byte-for-byte the payload that was signed, after RFC 8785 canonicalisation.</li>
-      <li>The Ed25519 signature matches the payload.</li>
-      <li>The signer key matches the public key the verifier supplied, not the key embedded in the receipt.</li>
+      <li>Every value in the record is the one that was signed. Spacing and the order of the fields may differ (RFC 8785).</li>
+      <li>The Ed25519 signature matches those values.</li>
+      <li>It was signed with the private key that belongs to the public key you supplied.</li>
     </ul>
-    <p>A receipt carries its own <code>public_key</code> for convenience. That field is not a trust anchor. A verifier must obtain the expected key through configuration or a distribution channel it already trusts; otherwise an attacker can supply both a forged payload and the matching key.</p>
+    <p>Get that public key from your own settings or from the signer, never from the <code>public_key</code> field inside the receipt. A forger could send a fake record together with a matching key.</p>
 
-    <h2 id="boundaries">What it does not prove</h2>
+    <h2 id="known-problems">Known problems</h2>
+    <p>The next version will fix these. They are in 0.6.0 and older, and in 0.5.3 on npm. The <a href="/#check">checker on the home page</a> already catches them all.</p>
+    <ul>
+      <li><strong>A field that appears twice.</strong> Somebody can put a false copy of a field, such as the approver, in front of the real one. Avow checks the real one, so the check passes, but a person who opens the file sees the false one first. Ledgers, and records that you sign, have the same problem. For now, read the record that Avow checked, <code>receipt.payload</code>, and not the text of the file. To see it, run <code>python3 -m json.tool receipt.json</code>.</li>
+      <li><strong>A field next to the record (npm only).</strong> The signature covers only <code>payload</code>. Somebody can add a field beside it, and the check still passes. For now, use only <code>receipt.payload</code>.</li>
+      <li><strong>A weak public key (npm only).</strong> With a few special keys, such as 64 zeros, a receipt passes although nobody signed it. Avow never makes such a key, so this matters only if you accept keys from people you don’t know. For now, check their receipts with <code>avow verify</code>, which refuses these keys.</li>
+      <li><strong>Your own Pydantic model (Python only).</strong> If you read a receipt as <code>SignedReceipt[YourModel]</code>, somebody can add a field that your model doesn’t know, or remove one that has a default, and the check still passes. For now, <a href="/docs/#python-file">read it as <code>JsonValue</code></a>, check it, and then build your model from <code>receipt.payload</code>.</li>
+      <li><strong>A key or signature that its signer changed.</strong> A dishonest signer can change their own key or signature, so that some programs accept the receipt and others refuse it. Avow accepts some of them. Nobody but the signer can do this. For now, if two programs disagree about a receipt, don’t trust it.</li>
+    </ul>
+
+    <h2 id="boundaries">What it doesn’t prove</h2>
     <table>
-      <thead><tr><th>Not provided</th><th>Why</th></tr></thead>
+      <thead><tr><th>Avow doesn’t</th><th>Because</th></tr></thead>
       <tbody>
-        <tr><td>Confidentiality</td><td>The payload is plain text in the receipt. Encrypt or redact before signing.</td></tr>
-        <tr><td>Truth or correctness</td><td>A signature proves who signed, not whether the signed claim is true.</td></tr>
-        <tr><td>Freshness or wall-clock time</td><td>There is no trusted timestamp in the receipt.</td></tr>
-        <tr><td>Replay protection</td><td>A valid receipt verifies every time it is presented.</td></tr>
-        <tr><td>Key management</td><td>The operator generates, stores, rotates, and distributes keys.</td></tr>
+        <tr><td>Stop the signer making another version</td><td>Whoever holds the private key can sign a different version at any time, and both will pass. Give people the receipt on the day you sign it. Then they have the original.</td></tr>
+        <tr><td>Show who was using the key</td><td>A receipt shows which key signed it. A name inside the record is only text.</td></tr>
+        <tr><td>Show when it was signed</td><td>A receipt has no trusted date. A date inside the record is only what the signer wrote.</td></tr>
+        <tr><td>Show that the record is true</td><td>The person who signed it may be wrong or dishonest.</td></tr>
+        <tr><td>Hide the record</td><td>The record is plain text inside the receipt. Remove or encrypt secrets before you sign.</td></tr>
+        <tr><td>Stop a receipt being shown again</td><td>A valid receipt passes every time.</td></tr>
+        <tr><td>Manage your keys</td><td>You make, store, replace and hand out the keys.</td></tr>
       </tbody>
     </table>
 
-    <h2 id="keys">Key handling</h2>
-    <p>Python’s key loader refuses key files that are readable by group or others and reports <code>avow.key_permissions_insecure</code>. The TypeScript package does not read key files; the signing seed is unencrypted hex held by the caller, so storage is the integrating application’s responsibility.</p>
+    <h2 id="keys">Looking after keys</h2>
+    <p>The private key isn’t encrypted. On macOS and Linux, the Python library refuses a key file if its permissions let other users read it (<code>avow.key_permissions_insecure</code>). It doesn’t look at access lists (ACLs). The TypeScript package doesn’t read key files. Your app holds the key as hex text and has to store it safely.</p>
     <ul>
-      <li>Generate keys on the machine that signs.</li>
-      <li>Distribute only the public key, through a channel independent of the receipts.</li>
-      <li>Keep an offline backup of the private key; losing it prevents new signatures with that identity.</li>
-      <li>Plan rotation: a new key needs a new pinned public key at every verifier.</li>
+      <li>Make the keys on the machine that signs.</li>
+      <li>Share only the public key. Send it on its own, before the first receipt, and keep a list of who has it.</li>
+      <li>Keep an offline backup of the private key. If you lose the key and have no backup, you can’t sign with it again.</li>
     </ul>
 
-    <h2 id="replay">Replay protection is caller-owned</h2>
-    <p>A receipt carries no nonce, audience, or expiry that Avow enforces. If replay matters, sign your own <code>nonce</code>, <code>audience</code>, and <code>expires_at</code> claims into the payload, then check them after <code>verify</code> against your own trusted clock and seen-nonce store. The repository’s operations guide includes the recipe.</p>
+    <h3 id="stolen">If someone copies your private key</h3>
+    <p>They can sign as you, and nobody can tell their receipts from yours. Avow has no way to cancel a key, so you have to tell people yourself:</p>
+    <ol>
+      <li>Make a new pair of keys.</li>
+      <li>Write to everyone who has your old public key. Tell them to stop trusting it, say since when, and send them the new one.</li>
+      <li>If the old key is on your website or in your documentation, replace it there too.</li>
+      <li>With the new key, sign again everything that still matters.</li>
+    </ol>
+    <p>Receipts that people already had before the key was copied are still good. Ones that turn up later could be fake. If you lose the key and nobody copied it, old receipts stay good, and you only need to send people a new public key.</p>
 
-    <h2 id="supply">Supply chain</h2>
-    <p>Release workflows use short-lived PyPI and npm OIDC identities rather than stored registry write tokens. Eligibility, tests, dependency and secret scans, artifact builds, and clean-install checks run before either publishing job can request an OIDC identity. Each registry is checked independently; an existing mismatch stops the workflow instead of overwriting it.</p>
+    <h2 id="replay">Reused receipts</h2>
+    <p>Avow doesn’t notice when the same receipt is used twice. If that matters to you, put a unique number (<code>nonce</code>), the intended recipient (<code>audience</code>) and an expiry date (<code>expires_at</code>) inside the record before signing. After Avow has checked the signature, check that the recipient is you, check the date against your own clock, and keep a list of the numbers you have already seen. The <a href="https://github.com/gainratio/avow/blob/main/docs/OPERATIONS.md#replay-protection-is-caller-owned">operations guide</a> has the full recipe.</p>
 
-    <h2>Supported versions</h2>
-    <p><code>0.5.3</code> of both the Python package and <code>@gainratio/avow</code> is the supported release. Python releases 0.1.0 through 0.4.1 shipped stray top-level packages and are unsupported.</p>
+    <h2 id="supply">How releases are made</h2>
+    <p>An automated workflow publishes to PyPI and npm. It logs in with a short-lived identity (OIDC), so no publishing password is stored. First it runs the tests, looks for leaked passwords and unsafe dependencies, builds the packages and tries installing them. If a version already exists with different contents, the workflow stops instead of overwriting it.</p>
 
-    <h2 id="report">Report a vulnerability</h2>
-    <p>Report suspected vulnerabilities privately through GitHub’s private vulnerability reporting for <a href="https://github.com/gainratio/avow">gainratio/avow</a>. Include:</p>
+    <h2 id="versions">Supported versions</h2>
+    <p>Only the newest version of each package gets fixes, and they come as a new version. Today the newest are <code>avow</code> 0.6.0 on PyPI and <code>@gainratio/avow</code> 0.5.3 on npm. Don’t use Python releases 0.1.0 to 0.4.1. They also installed files that belong to other packages, and are marked as withdrawn (yanked) on PyPI.</p>
+
+    <h2 id="report">Report a security problem</h2>
+    <p>Please report it privately, using <a href="https://github.com/gainratio/avow/security/advisories/new">GitHub’s private reporting form</a> for the Avow repository. Include:</p>
     <ul>
-      <li>the affected operation and version;</li>
-      <li>a minimal reproduction using non-sensitive data;</li>
-      <li>the security impact;</li>
-      <li>any mitigation you have already tested.</li>
+      <li>the version, and what you were doing;</li>
+      <li>the smallest example that shows the problem, using made-up data;</li>
+      <li>what an attacker could do with it;</li>
+      <li>any fix or workaround you have tried.</li>
     </ul>
-    <p>Do not include private keys, production payloads, or other secrets. Allow time to reproduce and assess before public disclosure.</p>
+    <p>Don’t send private keys, real records or other secrets. Please give us time to investigate before you publish details.</p>
 
     <h2>Read next</h2>
     <p><a href="/docs/">Documentation</a> · <a href="/examples/">Examples</a> · <a href="https://github.com/gainratio/avow/blob/main/SECURITY.md">SECURITY.md</a> · <a href="https://github.com/gainratio/avow/blob/main/docs/OPERATIONS.md">Operations guide</a></p>
