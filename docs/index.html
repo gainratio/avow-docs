@@ -103,6 +103,17 @@ except AvowError as error:
     print(error.code)</code></pre>
     <p>It prints <code>avow.payload_hash_mismatch</code>, because the record was changed after signing.</p>
     <p>Get the public key from your own settings or from the signer. Never read it from the receipt you are checking, because a forger can put their own key there.</p>
+    <p id="python-file">To check a receipt that arrived as a file:</p>
+    <pre><code>from pathlib import Path
+
+from avow import SignedReceipt, read_public_key, verify_receipt
+from avow.canonical import JsonValue
+
+text = Path("receipt.json").read_text()
+receipt = SignedReceipt[JsonValue].model_validate_json(text)
+verify_receipt(receipt, expected_public_key=read_public_key(Path("signing.key.pub")))
+print(receipt.payload)</code></pre>
+    <p>It prints the record. Don’t read the file as your own Pydantic model yet, because <a href="/security/#known-problems">a changed file could pass</a>.</p>
 
     <h2 id="typescript">TypeScript</h2>
     <pre><code>import {
