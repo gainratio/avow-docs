@@ -12,11 +12,11 @@ You need Node 22 or newer.
 
 ```sh
 npm ci
-npx playwright install chromium   # first time only
+npx playwright install chromium firefox webkit   # first time only
 npm run gate
 ```
 
-`npm run gate` builds the site into `dist/`, checks every page, tests the receipt checker, and uses the site in a real Chromium browser. To look at the site, serve that folder:
+`npm run gate` builds the site into `dist/`, checks every page, tests the receipt checker, and uses the site in the browser engines behind Chrome, Firefox and Safari. To look at the site, serve that folder:
 
 ```sh
 python3 -m http.server -d dist 8000   # then open http://localhost:8000
@@ -29,13 +29,15 @@ python3 -m http.server -d dist 8000   # then open http://localhost:8000
 | `index.html` | Home page with the demo and the receipt checker |
 | `docs/`, `examples/`, `security/`, `changelog/` | The other pages |
 | `404.html` | Shown for unknown addresses; not indexed |
-| `assets/verify.js` | The receipt checker. Makes the same checks as `avow verify`, with the browser's built-in WebCrypto |
+| `assets/verify.js` | The receipt checker. Makes the same checks as `avow verify` with the browser's built-in WebCrypto, and also refuses a file in which a field appears twice |
 | `llms.txt` | A plain-text summary of the site for AI tools |
 | `_headers` | Security headers. The content security policy allows only files from this site and no network requests from the page |
 | `scripts/build.mjs` | Copies a fixed list of files into `dist/`. Add new public files to that list |
 | `scripts/check.mjs` | Checks titles, descriptions, links, structured data and headers |
-| `scripts/verify.test.mjs` | Tests the receipt checker with the library's own test receipts, in `scripts/vectors/` |
-| `scripts/verify-browser.mjs` | Serves `dist/` with the real headers and uses the site in Chromium, on a desktop and a phone screen |
+| `scripts/vectors/` | The library's own test receipts, and `tricks.json`: receipts that fooled an earlier version of the checker |
+| `scripts/verify.test.mjs` | Tests the checker's code with those receipts |
+| `scripts/verify-browser.mjs` | Uses the site in three browsers, on a desktop and a phone screen, and tries to fool the checker |
+| `scripts/serve-dist.mjs` | Serves `dist/` with the real headers, for that test |
 | `scripts/live-probe.mjs` | Checks the live site (`npm run probe:live`) |
 
 Deploy:

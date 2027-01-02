@@ -1,90 +1,39 @@
 #!/usr/bin/env node
 /**
- * Serves dist/ with the real _headers and uses the site in Chromium, on a desktop and a phone screen: the demo, the
- * receipt checker (with files from disk, and with the keyboard alone), whether anything typed there is sent anywhere,
- * and whether any page cuts text off.
+ * Uses the site in the engines behind Chrome, Firefox and Safari: every page, the demo, and the receipt checker. The
+ * checker gets genuine receipts, the tricks that once fooled it (vectors/tricks.json), and browsers that lack something.
  */
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
-import { chromium } from "playwright";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import { chromium, firefox, webkit } from "playwright";
+import { serveDist } from "./serve-dist.mjs";
 
-const DIST = join(process.cwd(), "dist");
-const MIME = {
-  ".css": "text/css; charset=utf-8",
-  ".html": "text/html; charset=utf-8",
-  ".ico": "image/x-icon",
-  ".js": "text/javascript; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".txt": "text/plain; charset=utf-8",
-  ".xml": "application/xml; charset=utf-8",
-};
-
-function parseHeadersFile(raw) {
-  const rules = [];
-  let current = null;
-  for (const line of raw.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    if (!line.startsWith(" ")) {
-      current = { pattern: line.trim(), headers: [] };
-      rules.push(current);
-    } else if (current) {
-      const idx = line.indexOf(":");
-      if (idx > 0) current.headers.push([line.slice(0, idx).trim(), line.slice(idx + 1).trim()]);
-    }
-  }
-  return rules;
-}
-
-function matchesPattern(pattern, pathname) {
-  if (pattern === "/*") return true;
-  if (pattern.endsWith("/*")) return pathname.startsWith(pattern.slice(0, -1));
-  return pathname === pattern;
-}
-
-function resolveDistFile(pathname) {
-  const clean = pathname.split("?")[0];
-  if (clean === "/") return { file: join(DIST, "index.html"), status: 200 };
-  const direct = join(DIST, clean.slice(1));
-  if (existsSync(direct) && statSync(direct).isFile()) return { file: direct, status: 200 };
-  const indexFile = join(direct, "index.html");
-  if (existsSync(indexFile) && statSync(indexFile).isFile()) return { file: indexFile, status: 200 };
-  return { file: join(DIST, "404.html"), status: 404 };
-}
-
-const headerRules = parseHeadersFile(readFileSync(join(DIST, "_headers"), "utf8"));
-const server = createServer((req, res) => {
-  const url = new URL(req.url ?? "/", "http://127.0.0.1");
-  const { file, status } = resolveDistFile(url.pathname);
-  for (const rule of headerRules) {
-    if (matchesPattern(rule.pattern, status === 404 ? "/404.html" : url.pathname)) {
-      for (const [k, v] of rule.headers) res.setHeader(k, v);
-    }
-  }
-  res.statusCode = status;
-  res.setHeader("Content-Type", MIME[extname(file)] ?? "application/octet-stream");
-  res.end(readFileSync(file));
-});
-
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const baseUrl = `http://127.0.0.1:${server.address().port}`;
-
+const ENGINES = { Chromium: chromium, Firefox: firefox, WebKit: webkit };
 const SCREENS = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
 const PAGES = ["/", "/docs/", "/examples/", "/security/", "/changelog/", "/no-such-page"];
-const TOO_BIG = 6 * 1024 * 1024;
 const MAX_LINES_IN_A_CELL = 8; // any more, and a sentence in a table turns into a tall, narrow column
-const TIME_TO_SEND = 500; // milliseconds: long enough for a browser to send a form
+const TOO_BIG = 6 * 1024 * 1024;
+const LONG_TEXT = 1_300_000; // letters. Safari's engine gives up on some patterns before this, and doesn't say so
+const TIME_TO_SHOW = 300; // milliseconds: long enough for a late answer to appear, or for a form to be sent
+const TIME_TO_ANSWER = 10_000; // milliseconds: a slow computer needs a while for the longest receipts
 
-// A genuine receipt from the library's test data, saved the way `avow sign` would leave it.
-const { public_key: KEY, python_receipts: genuine } = JSON.parse(readFileSync("scripts/vectors/legacy_receipts.json", "utf8"));
-const receiptText = JSON.stringify(genuine[0]);
-// A second copy of a field in front of the real one. A person sees the false one, and avow 0.6.0 checks the real one.
-const TRICKS = [
-  ['"kind":', '"kind":"effect","kind":'],
-  ['"payload":', '"payload":{"kind":"effect"},"payload":'],
-];
+const tricks = JSON.parse(readFileSync("scripts/vectors/tricks.json", "utf8"));
+const KEY = tricks.genuine.public_key;
+const GENUINE = JSON.stringify(tricks.genuine);
+const CHANGED = GENUINE.replace("dana", "mallory");
+
+const ANSWER = "#check-result";
+const PASSES = ["Nothing was changed. This is what was signed:", "avow.verify.ok"];
+const IS_CHANGED = ["Something was changed.", "avow.payload_hash_mismatch"];
+const IS_BROKEN = ["Don’t trust this.", "avow.input.invalid"];
+const PROVES_NOTHING = ["The signature is no good.", "avow.signature_invalid"];
+const IS_UNREADABLE = ["This page can’t read that file.", ""];
+const CANT_CHECK = ["This browser can’t check it.", ""];
+const WAITS = ["Press “Check the receipt”", ""];
+
 const folder = mkdtempSync(join(tmpdir(), "avow-site-"));
 const file = (name, content) => {
   const path = join(folder, name);
@@ -92,140 +41,306 @@ const file = (name, content) => {
   return path;
 };
 
+let site;
+before(async () => {
+  site = await serveDist();
+});
+after(() => {
+  site.close();
+  rmSync(folder, { recursive: true });
+});
+
 /** Waits for an answer that starts with these words and ends with this code, and says what was there instead. */
-async function sees(page, box, words, code) {
+async function sees(page, box, [words, code]) {
   const starts = ([b, w]) => document.querySelector(b).textContent.startsWith(w);
-  await page.waitForFunction(starts, [box, words], { timeout: 5_000 }).catch(() => {});
+  await page.waitForFunction(starts, [box, words], { timeout: TIME_TO_ANSWER }).catch(() => {});
   const answer = await page.locator(box).textContent();
-  assert.ok(answer.startsWith(words) && answer.endsWith(code), `${box} should say "${words}" and ${code || "no code"}, but says: ${answer}`);
+  assert.ok(answer.startsWith(words) && answer.endsWith(code), `${box} should say "${words}" and ${code || "no code"}, but says: ${answer.slice(0, 200)}`);
+}
+
+/** Collects the address of everything the page asks for from now on, except its own icon, which Firefox may fetch late. */
+function requestsFrom(page) {
+  const sent = [];
+  page.on("request", (request) => request.url() !== `${site.url}/assets/favicon.svg` && sent.push(request.url()));
+  return sent;
+}
+
+/** Opens the home page, does something there, and makes sure that nothing was sent and nothing went wrong. */
+async function visit(browser, use, { viewport = SCREENS.desktop, without = () => {} } = {}) {
+  const page = await browser.newPage({ viewport });
+  const problems = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+  await page.addInitScript(without);
+  await page.goto(site.url);
+  const sent = requestsFrom(page);
+  await use(page);
+  assert.deepEqual(sent, [], "the demo and the checker should send nothing");
+  assert.deepEqual(problems, [], "the console should stay clean");
+  await page.close();
+}
+
+const press = (page) => page.click("#check-form button");
+
+async function checks(page, receipt, key, answer) {
+  await page.fill("#receipt-text", receipt);
+  await page.fill("#sender-key", key);
+  await sees(page, ANSWER, WAITS);
+  await press(page);
+  await sees(page, ANSWER, answer);
+}
+
+/** Picks a file, or nothing, in the browser's own dialog. */
+async function picks(page, ask, files) {
+  const dialog = page.waitForEvent("filechooser"); // Playwright needs a moment to start listening, so do that first
+  await ask();
+  await (await dialog).setFiles(files);
+}
+
+const picksReceipt = (page, files) => picks(page, () => page.click("#receipt-file"), files);
+
+/** Opens a receipt and waits until its text is in the box. */
+async function opens(page, name, content) {
+  await picksReceipt(page, file(name, content));
+  await page.waitForFunction(() => document.querySelector("#receipt-text").value !== "");
+  assert.ok((await page.inputValue("#receipt-text")) === content, `the box should hold the text of ${name}`);
+}
+
+/** No text runs off the side of the screen, no table squeezes a sentence into a tall, narrow column, and no option is cut. */
+async function everyPageFits(browser, viewport) {
+  const page = await browser.newPage({ viewport });
+  for (const path of PAGES) {
+    await page.goto(site.url + path);
+    const misfits = await page.evaluate((maxLines) => {
+      const wide = (box) => box.scrollWidth > box.clientWidth;
+      const tall = (cell) => cell.clientHeight > maxLines * Number.parseFloat(getComputedStyle(cell).lineHeight);
+      const cut = (option) => option.getClientRects().length > 1;
+      const find = (selector, isWrong) => [...document.querySelectorAll(selector)].filter(isWrong);
+      return [...find("html, pre, table, td", wide), ...find("td", tall), ...find(".opt", cut)]
+        .map((box) => `${box.tagName}: ${box.textContent.trim().slice(0, 60)}`);
+    }, MAX_LINES_IN_A_CELL);
+    assert.deepEqual(misfits, [], `${path} doesn't fit a screen of ${viewport.width} pixels`);
+  }
+  await page.close();
 }
 
 async function demoWorks(page) {
   const answer = "#demo-result";
   await page.click("#verify");
-  await sees(page, answer, "Nothing was changed.", "avow.verify.ok");
+  await sees(page, answer, ["Nothing was changed.", "avow.verify.ok"]);
   await page.click("#tamper");
-  await sees(page, answer, "Something was changed.", "avow.payload_hash_mismatch");
+  await sees(page, answer, IS_CHANGED);
   assert.match(await page.inputValue("#receipt-payload"), /"approved_by": "mallory"/);
   await page.click("#reset");
-  await sees(page, answer, "The original record is back.", "");
+  await sees(page, answer, ["The original record is back.", ""]);
   assert.match(await page.inputValue("#receipt-payload"), /"approved_by": "dana"/);
 }
 
-/** From the first screen to the answer without a mouse: follow the link, pick the file, type the key, press Enter. */
-async function checkerWorksWithTheKeyboard(page) {
-  const picker = page.waitForEvent("filechooser"); // Playwright needs a moment to start listening, so ask before the keys
+/** From the first screen to the answer without a mouse: follow the link, pick both files, press Enter. */
+const checkerWorksWithTheKeyboard = (nextField) => async (page) => {
+  const pressSpace = () => page.keyboard.press("Space");
   await page.focus('a[href="#check"]');
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(nextField);
+  await picks(page, pressSpace, file("receipt.json", GENUINE));
+  await page.keyboard.press(nextField);
+  await page.keyboard.press(nextField);
+  await picks(page, pressSpace, file("signing.key.pub", KEY));
+  await page.waitForFunction(() => document.querySelector("#sender-key").value !== "");
+  await page.keyboard.press(nextField);
   await page.keyboard.press("Enter");
-  await (await picker).setFiles(file("receipt.json", `${receiptText}\n`));
-  await page.waitForFunction(() => document.querySelector("#receipt-text").value !== "");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await page.keyboard.type(KEY);
-  await page.keyboard.press("Enter");
-  await sees(page, "#check-result", "Nothing was changed. This is what was signed:", "avow.verify.ok");
-  assert.match(await page.locator("#check-result").textContent(), /"kind": "score"/);
+  await sees(page, ANSWER, PASSES);
+  assert.match(await page.locator(ANSWER).textContent(), /"approved_by": "dana"/);
+};
+
+async function refusesWhatIsNotRight(page) {
+  await checks(page, CHANGED, KEY, IS_CHANGED);
+  await checks(page, GENUINE.slice(0, 200), KEY, IS_BROKEN);
+  await checks(page, GENUINE, KEY.replace("3", "4"), ["This was signed with a different key.", "avow.signer_mismatch"]);
+  await checks(page, GENUINE, KEY.slice(1), ["That isn’t a public key.", "avow.key.invalid"]);
 }
 
-async function checkerRefusesEverythingElse(page) {
-  const answer = "#check-result";
-  const press = () => page.click("#check-form button");
-
-  await page.fill("#receipt-text", receiptText.replace('"score":0.5', '"score":0.9'));
-  await sees(page, answer, "Press", "");
-  await press();
-  await sees(page, answer, "Something was changed.", "avow.payload_hash_mismatch");
-
-  for (const [real, both] of TRICKS) {
-    await page.fill("#receipt-text", receiptText.replace(real, both));
-    await press();
-    await sees(page, answer, "Don’t trust this.", "avow.input.invalid");
-  }
-
-  await page.fill("#receipt-text", receiptText);
-  await page.fill("#sender-key", KEY.replace("8", "9"));
-  await press();
-  await sees(page, answer, "This was signed with a different key.", "avow.signer_mismatch");
-
-  await page.fill("#sender-key", ` ${KEY} `);
-  for (const broken of [receiptText.slice(0, 200), Uint8Array.from({ length: 2_000 }, (_, i) => i % 256)]) {
-    await page.setInputFiles("#receipt-file", file("broken", broken));
-    await page.waitForFunction((old) => document.querySelector("#receipt-text").value !== old, receiptText);
-    await press();
-    await sees(page, answer, "Don’t trust this.", "avow.input.invalid");
-  }
-
-  await page.setInputFiles("#receipt-file", file("video.mp4", new Uint8Array(TOO_BIG)));
-  await sees(page, answer, "This page can’t open that file.", "");
-  assert.equal(await page.inputValue("#receipt-text"), "");
-  await press();
-  await sees(page, answer, "This page can’t open that file.", "");
-
-  await page.setInputFiles("#receipt-file", file("receipt.json", receiptText));
-  await page.waitForFunction(() => document.querySelector("#receipt-text").value !== "");
-  await page.setInputFiles("#receipt-file", []); // some browsers do this when you open the file picker again and cancel
-  await sees(page, answer, "Press", "");
-  assert.equal(await page.inputValue("#receipt-text"), "");
+/** People paste a key with spaces around it, or in groups. */
+async function takesAKeyWithSpaces(page) {
+  await checks(page, GENUINE, ` ${KEY.slice(0, 32)} ${KEY.slice(32)}\t`, PASSES);
 }
 
-/** Collects the address of everything the page asks for from now on. */
-function requestsFrom(page) {
-  const sent = [];
-  page.on("request", (request) => sent.push(request.url()));
-  return sent;
+/** A file that isn't whole, plain text never ends up in the box, and the last one doesn't stay there. */
+async function refusesFilesItCannotRead(page) {
+  const unreadable = {
+    "one-broken-byte.json": Buffer.from(GENUINE.replace("dana", "dan\xe9"), "latin1"),
+    "utf-16.json": Buffer.from(`\ufeff${GENUINE}`, "utf16le"),
+    "video.mp4": Buffer.alloc(TOO_BIG, "{}"),
+  };
+  for (const [name, content] of Object.entries(unreadable)) {
+    await opens(page, "receipt.json", GENUINE);
+    await picksReceipt(page, file(name, content));
+    await sees(page, ANSWER, IS_UNREADABLE);
+    assert.equal(await page.inputValue("#receipt-text"), "", name);
+  }
+}
+
+async function opensAReplacedFile(page) {
+  await opens(page, "receipt.json", GENUINE);
+  await opens(page, "receipt.json", CHANGED);
+}
+
+/** A person who reads the file sees the false copy, but JSON.parse keeps the signed one, so the signature still fits. */
+async function refusesAFalseCopy(page) {
+  await checks(page, GENUINE.replace('"approved_by":', '"approved_by":"mallory","approved_by":'), KEY, IS_BROKEN);
+  for (const { what, letter, text } of tricks.long_copies) {
+    await opens(page, "receipt.json", text.replace("<LONG>", () => letter.repeat(LONG_TEXT)));
+    await press(page);
+    await sees(page, ANSWER, IS_BROKEN).catch((problem) => assert.fail(`${what}: ${problem.message}`));
+  }
+}
+
+/** The arithmetic of these signatures is right, so crypto.subtle accepts them. */
+async function refusesSignaturesThatProveNothing(page) {
+  for (const { what, receipt } of tricks.prove_nothing) {
+    await checks(page, JSON.stringify(receipt), receipt.public_key, PROVES_NOTHING).catch((problem) => assert.fail(`${what}: ${problem.message}`));
+  }
+}
+
+/** The record looks the same in every browser, and says exactly what was signed. */
+async function writesOutHiddenCharacters(page) {
+  const note = "Characters that a screen doesn’t show are written out, such as \\u200b.";
+  for (const { what, receipt, shown } of tricks.hidden_characters) {
+    await checks(page, JSON.stringify(receipt), receipt.public_key, PASSES);
+    assert.equal(await page.locator(ANSWER).textContent(), [PASSES[0], shown, note, PASSES[1]].join("\n\n"), what);
+  }
+  await checks(page, GENUINE, KEY, PASSES);
+  assert.ok(!(await page.locator(ANSWER).textContent()).includes(note), "an ordinary record needs no note");
+}
+
+/** Makes the next call of this browser function wait until the test calls window.letGo(). */
+const hold = (page, owner, method) =>
+  page.evaluate(
+    ([owner, method]) => {
+      const { prototype } = window[owner];
+      const real = prototype[method];
+      prototype[method] = async function (...args) {
+        prototype[method] = real;
+        await new Promise((resolve) => {
+          window.letGo = resolve;
+        });
+        return real.apply(this, args);
+      };
+    },
+    [owner, method],
+  );
+const letGo = async (page) => {
+  await page.evaluate(() => window.letGo());
+  await page.waitForTimeout(TIME_TO_SHOW);
+};
+
+async function dropsALateAnswer(page) {
+  await hold(page, "SubtleCrypto", "digest");
+  await checks(page, GENUINE, KEY, WAITS);
+  await page.fill("#receipt-text", CHANGED);
+  await letGo(page);
+  await sees(page, ANSWER, WAITS);
+
+  await hold(page, "SubtleCrypto", "digest");
+  await checks(page, GENUINE, KEY, WAITS);
+  await page.fill("#sender-key", KEY.slice(1));
+  await letGo(page);
+  await sees(page, ANSWER, WAITS);
+
+  await hold(page, "SubtleCrypto", "digest");
+  await checks(page, GENUINE, KEY, WAITS);
+  await checks(page, CHANGED, KEY, IS_CHANGED);
+  await letGo(page);
+  await sees(page, ANSWER, IS_CHANGED);
+
+  await hold(page, "SubtleCrypto", "digest");
+  await page.click("#tamper");
+  await page.click("#reset");
+  await letGo(page);
+  await sees(page, "#demo-result", ["The original record is back.", ""]);
+}
+
+async function dropsALateFile(page) {
+  await hold(page, "Blob", "arrayBuffer");
+  await picksReceipt(page, file("slow.json", GENUINE));
+  await opens(page, "changed.json", CHANGED);
+  await letGo(page);
+  assert.equal(await page.inputValue("#receipt-text"), CHANGED, "the last file chosen should win");
+
+  await hold(page, "Blob", "arrayBuffer");
+  await picksReceipt(page, file("slow.json", GENUINE));
+  await checks(page, CHANGED, KEY, IS_CHANGED);
+  await letGo(page);
+  assert.equal(await page.inputValue("#receipt-text"), CHANGED, "text typed in the meantime should win");
+  assert.equal(await page.evaluate(() => document.querySelector("#receipt-file").files.length), 0, "the picker shouldn't name a file that isn't in the box");
+  await sees(page, ANSWER, IS_CHANGED);
+}
+
+/** Takes something away that older browsers don't have, or that a page only gets over HTTPS. */
+const NEEDED = {
+  "Ed25519 signatures": () => {
+    SubtleCrypto.prototype.importKey = async () => {
+      throw new DOMException("Unrecognized name.", "NotSupportedError");
+    };
+  },
+  "crypto.subtle": () => Object.defineProperty(Crypto.prototype, "subtle", { value: undefined }),
+  TextEncoder: () => delete window.TextEncoder,
+  "Object.hasOwn": () => delete Object.hasOwn,
+};
+async function saysThatItCannotCheck(page) {
+  await page.click("#verify");
+  await sees(page, "#demo-result", CANT_CHECK);
+  await checks(page, GENUINE, KEY, CANT_CHECK);
+}
+
+/** Nice to have, so a browser without these still gives the right answer. */
+function withoutTheNewest() {
+  delete String.prototype.isWellFormed;
+  delete Element.prototype.replaceChildren;
 }
 
 /** If the script doesn't load, the browser would put the receipt in the address and send it. The _headers stop that. */
-async function nothingIsSentWithoutTheScript(browser) {
+async function staysQuietWithoutTheScript(browser) {
   const page = await browser.newPage({ javaScriptEnabled: false });
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await page.goto(site.url);
   const sent = requestsFrom(page);
-  await page.fill("#receipt-text", receiptText);
+  await page.fill("#receipt-text", GENUINE);
   await page.fill("#sender-key", KEY);
   await page.click("#check-form button", { noWaitAfter: true }); // a blocked form never finishes loading
-  await page.waitForTimeout(TIME_TO_SEND);
+  await page.waitForTimeout(TIME_TO_SHOW);
   assert.deepEqual(sent, [], "the receipt should stay in the page when its script is off");
+  for (const box of ["#demo-result", ANSWER]) assert.match(await page.locator(box).textContent(), /^This browser can’t check it\./);
   await page.close();
 }
 
-/** No text runs off the side of the screen, and no table squeezes a sentence into a tall, narrow column. */
-async function everythingFits(page) {
-  const misfits = await page.evaluate((maxLines) => {
-    const wide = (box) => box.scrollWidth > box.clientWidth;
-    const tall = (cell) => cell.clientHeight > maxLines * Number.parseFloat(getComputedStyle(cell).lineHeight);
-    return [...document.querySelectorAll("html, pre, table, td")]
-      .filter((box) => wide(box) || (box.tagName === "TD" && tall(box)))
-      .map((box) => `${box.tagName}: ${box.textContent.trim().slice(0, 60)}`);
-  }, MAX_LINES_IN_A_CELL);
-  assert.deepEqual(misfits, [], `${page.url()} doesn't fit a screen of ${page.viewportSize().width} pixels`);
-}
+for (const [name, engine] of Object.entries(ENGINES)) {
+  describe(name, () => {
+    let browser;
+    before(async () => {
+      browser = await engine.launch();
+    });
+    after(() => browser.close());
+    // On a Mac, Tab in Safari skips buttons and file pickers, unless Option is held too.
+    const nextField = name === "WebKit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
 
-const browser = await chromium.launch();
-try {
-  for (const viewport of Object.values(SCREENS)) {
-    const page = await browser.newPage({ viewport });
-    const problems = [];
-    page.on("pageerror", (error) => problems.push(error.message));
-    page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
-    for (const path of PAGES.toReversed()) {
-      await page.goto(baseUrl + path, { waitUntil: "networkidle" });
-      await everythingFits(page);
+    for (const [screen, viewport] of Object.entries(SCREENS)) {
+      test(`every page fits a ${screen}`, () => everyPageFits(browser, viewport));
+      test(`the demo works on a ${screen}`, () => visit(browser, demoWorks, { viewport }));
+      test(`the checker works on a ${screen}, with the keyboard alone`, () => visit(browser, checkerWorksWithTheKeyboard(nextField), { viewport }));
     }
-    const expected = ["Failed to load resource: the server responded with a status of 404 (Not Found)"];
-    const sent = requestsFrom(page);
-    await demoWorks(page);
-    await checkerWorksWithTheKeyboard(page);
-    await checkerRefusesEverythingElse(page);
-    assert.deepEqual(sent, [], "the demo and the checker should send nothing");
-    assert.deepEqual(problems, expected, "the console should show nothing but the missing page");
-    await page.close();
-  }
-  await nothingIsSentWithoutTheScript(browser);
-  console.log(`Chromium: the demo and the receipt checker work and send nothing, and ${PAGES.length} pages fit, on ${Object.keys(SCREENS).join(" and ")}.`);
-} finally {
-  await browser.close();
-  server.close();
-  rmSync(folder, { recursive: true });
+    test("refuses a changed record, half a file, the wrong key and half a key", () => visit(browser, refusesWhatIsNotRight));
+    test("takes a key with spaces in it", () => visit(browser, takesAKeyWithSpaces));
+    test("refuses files it can't read", () => visit(browser, refusesFilesItCannotRead));
+    test("opens a new file with the same name", () => visit(browser, opensAReplacedFile));
+    test("refuses a false copy in front of the signed one, however long it is", () => visit(browser, refusesAFalseCopy));
+    test("refuses signatures that prove nothing", () => visit(browser, refusesSignaturesThatProveNothing));
+    test("writes out what a screen hides", () => visit(browser, writesOutHiddenCharacters));
+    test("never shows an answer under something else", () => visit(browser, dropsALateAnswer));
+    test("never puts an old file in the box", () => visit(browser, dropsALateFile));
+    for (const [what, without] of Object.entries(NEEDED)) {
+      test(`without ${what}, says that it can't check`, () => visit(browser, saysThatItCannotCheck, { without }));
+    }
+    test("gives the right answer in a browser from before 2023", () => visit(browser, (page) => checks(page, GENUINE, KEY, PASSES), { without: withoutTheNewest }));
+    test("sends nothing and says that it can't check when scripts are off", () => staysQuietWithoutTheScript(browser));
+  });
 }

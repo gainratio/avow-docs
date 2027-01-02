@@ -116,9 +116,10 @@ code { font-family: var(--mono); font-size: 0.9em; }
 p.muted { max-width: 780px; color: var(--muted); }
 pre.tight { margin-top: 14px; }
 h3.spaced { margin-top: 26px; }
-p code, li code, td code { background: var(--paper-2); padding: 2px 5px; border-radius: 4px; }
-p code, li code { overflow-wrap: anywhere; }
+p code, li code, td code, dl code { background: var(--paper-2); padding: 2px 5px; border-radius: 4px; }
+p code, li code, dl code { overflow-wrap: anywhere; }
 pre code { background: none; padding: 0; font-size: inherit; }
+.opt { white-space: nowrap; } /* keeps --an-option on one line with its value */
 
 .demo { border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; box-shadow: var(--shadow); }
 .demo-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
@@ -155,6 +156,9 @@ table { width: 100%; border-collapse: collapse; font-size: 15px; }
 th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
 
+dl.pairs { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0; font-size: 15px; }
+dl.pairs > * { margin: 0; padding: 12px 10px; border-bottom: 1px solid var(--line); }
+
 ul.checks { list-style: none; padding: 0; margin: 0; }
 ul.checks li { position: relative; padding-left: 26px; margin: 10px 0; }
 ul.checks li::before {
@@ -167,6 +171,7 @@ ul.checks li::before {
 .docs-nav a { display: block; padding: 6px 0; color: var(--muted); text-decoration: none; }
 .docs-nav a:hover, .docs-nav a[aria-current="page"] { color: var(--ink); }
 .docs-body { min-width: 0; }
+.prose { padding: 44px 0 70px; }
 .docs-body h1 { font-size: clamp(36px, 5vw, 52px); }
 .docs-body h2 { margin-top: 42px; }
 .docs-body h3 { margin-top: 26px; }
@@ -185,11 +190,15 @@ ul.checks li::before {
 .footer-grid a { color: var(--muted); }
 
 @media (max-width: 860px) {
-  html { scroll-padding-top: 150px; }
+  html { scroll-padding-top: 24px; }
+  .site-header { position: static; } /* it would cover a fifth of a phone's screen */
   .grid-3, .grid-2 { grid-template-columns: 1fr; }
   .docs-layout { grid-template-columns: 1fr; gap: 22px; }
+  dl.pairs { grid-template-columns: minmax(0, 1fr); }
+  dl.pairs dt { padding: 12px 0 0; border: 0; }
+  dl.pairs dd { padding: 4px 0 12px; }
   .docs-nav { position: static; display: flex; flex-wrap: wrap; gap: 14px; }
-  .docs-nav h2 { width: 100%; margin-bottom: 0; }
+  .docs-nav h2 { display: none; } /* the page says the same just below */
   .docs-nav a { padding: 2px 0; }
   .nav { flex-wrap: wrap; padding: 10px 0; }
   form.demo input[type="text"], form.demo textarea { font-size: 16px; } /* an iPhone zooms in on smaller text */

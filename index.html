@@ -67,13 +67,13 @@
       <p class="eyebrow">Free, MIT license</p>
       <h1>Let anyone check that a record is exactly what you signed.</h1>
       <p class="lede">You approve a release and send the customer a record of it. It gets forwarded, copied into tickets and saved in someone else’s system. Three months later, there’s an argument about what you approved.</p>
-      <p class="lede"><strong>Avow:</strong> A Python and TypeScript library that signs a JSON record, such as an approval, so anyone can check offline that it's exactly what you signed. The customer gets a small file, called a receipt, and your public key, a code for checking it. If one word was changed on the way, the check fails.</p>
+      <p class="lede"><strong>Avow:</strong> A Python and TypeScript library that signs a JSON record, such as an approval, so anyone can check offline that it's exactly what you signed. The customer gets two things: a small file called a receipt, and your public key, which is a code for checking it. If one word was changed on the way, the check fails.</p>
       <div class="hero-actions">
         <a class="btn" href="#try">Try it on this page</a>
         <a class="btn secondary" href="#check">Check a receipt you were sent</a>
         <a class="btn secondary" href="#quickstart">Install it</a>
       </div>
-      <p class="muted">One catch: nothing stops you signing a different version later. So send the receipt the same day, and the customer holds that day’s version.</p>
+      <p class="muted">One catch: nothing stops you signing a different version later. So send the receipt the same day. Then the customer has the original.</p>
     </div>
   </section>
 
@@ -93,7 +93,7 @@
           <button class="btn small secondary" id="tamper" type="button">Change the approver</button>
           <button class="btn small secondary" id="reset" type="button">Reset</button>
         </div>
-        <p class="demo-result idle" id="demo-result" role="status"><strong>Press “Check the record” to start.</strong></p>
+        <p class="demo-result idle" id="demo-result" role="status"><strong>This browser can’t check it. Try a newer one, with JavaScript switched on.</strong></p>
       </div>
     </div>
   </section>
@@ -114,19 +114,21 @@
     <div class="wrap grid-2">
       <div>
         <h2 id="check-heading">Check a receipt you were sent</h2>
-        <p>You don’t have to install anything. Open the receipt here, paste the sender’s public key, and press <strong>Check the receipt</strong>. If it passes, you’ll see the record that was signed. Nothing leaves your browser.</p>
-        <p><strong>Use the key they gave you on its own.</strong> There’s a key inside the receipt too, but don’t use that one. Someone who fakes a receipt can put their own key in it. If you don’t have the sender’s key, ask them for it.</p>
+        <p>You don’t have to install anything. Open the receipt and the sender’s public key here, or paste them, and press <strong>Check the receipt</strong>. If it passes, you’ll see the record that was signed. Nothing leaves your browser.</p>
+        <p><strong>Use the key that the sender sent you separately.</strong> There’s a key inside the receipt too, but don’t use that one. Someone who fakes a receipt can put their own key in it. If you don’t have the sender’s key, ask them for it.</p>
       </div>
       <form class="demo" id="check-form" autocomplete="off">
         <div class="demo-head"><strong>Receipt to check</strong><span>checked in your browser</span></div>
         <label for="receipt-file">Open the receipt</label>
-        <input id="receipt-file" name="file" type="file">
-        <label for="receipt-text">or paste it here</label>
+        <input id="receipt-file" name="receiptFile" type="file">
+        <label for="receipt-text">or paste the receipt here</label>
         <textarea id="receipt-text" name="receipt" spellcheck="false" required></textarea>
-        <label for="sender-key">The sender’s public key</label>
+        <label for="key-file">Open the sender’s public key</label>
+        <input id="key-file" name="keyFile" type="file">
+        <label for="sender-key">or paste the key here</label>
         <input id="sender-key" name="key" type="text" autocapitalize="off" spellcheck="false" required>
         <div class="demo-actions"><button class="btn small" type="submit">Check the receipt</button></div>
-        <p class="demo-result idle" id="check-result" role="status"><strong>Press “Check the receipt” when both are in.</strong></p>
+        <p class="demo-result idle" id="check-result" role="status"><strong>This browser can’t check it. Try a newer one, with JavaScript switched on.</strong></p>
       </form>
     </div>
   </section>
@@ -134,24 +136,24 @@
   <section class="band alt" id="quickstart" aria-labelledby="quickstart-heading">
     <div class="wrap">
       <h2 id="quickstart-heading">Install it and sign a record</h2>
-      <p>You need Python 3.12 or newer, on macOS or Linux. The last four commands make your keys, write a record, sign it and check it.</p>
+      <p>You need Python 3.12 or newer, on macOS or Linux. The last four commands make your keys, write a record, sign it and check it. If pip says <code>externally-managed-environment</code>, <a href="/docs/#install">make a virtual environment first</a>.</p>
       <pre><code>pip install "avow[cli]&gt;=0.6.0"
 
-avow keygen --out signing.key
+avow keygen <span class="opt">--out signing.key</span>
 echo '{"release": "checkout-api 2.4.1", "approved_by": "dana", "tests_passed": true}' &gt; record.json
-avow sign --payload record.json --key signing.key --out receipt.json
-avow verify --receipt receipt.json --public-key signing.key.pub</code></pre>
-      <p>Making the keys, signing and checking each print one line:</p>
+avow sign <span class="opt">--payload record.json</span> <span class="opt">--key signing.key</span> <span class="opt">--out receipt.json</span>
+avow verify <span class="opt">--receipt receipt.json</span> <span class="opt">--public-key signing.key.pub</span></code></pre>
+      <p>Three of the commands print a line:</p>
       <pre class="tight"><code>avow.keygen.ok
 avow.sign.ok
 avow.verify.ok</code></pre>
       <p>Now change the approver and check again:</p>
       <pre><code>sed 's/dana/mallory/' receipt.json &gt; tampered.json
-avow verify --receipt tampered.json --public-key signing.key.pub
+avow verify <span class="opt">--receipt tampered.json</span> <span class="opt">--public-key signing.key.pub</span>
 echo "exit code: $?"</code></pre>
       <pre class="tight"><code>avow.payload_hash_mismatch
 exit code: 2</code></pre>
-      <p class="muted">Known gap: in 0.6.0 and older (0.5.3 on npm), a field that appears twice can slip through, because the check uses the last copy. The next version refuses such a file. The <a href="#check">checker on this page</a> already does. <a href="/security/#repeated">More about this</a>.</p>
+      <p class="muted">Known problem: somebody can put a false copy of a field, such as the approver, in front of the real one. Avow checks the real one, so the check passes, but a person who opens the file sees the false one first. The <a href="#check">checker on this page</a> refuses such a file. <a href="/security/#known-problems">What to do until this is fixed</a>.</p>
       <div class="hero-actions"><a class="btn" href="/docs/">Read the docs</a><a class="btn secondary" href="/examples/">See more examples</a></div>
     </div>
   </section>
@@ -177,7 +179,7 @@ const read = (file) =&gt; readFile(file, "utf8");
 const receipt = JSON.parse(await read("receipt.json"));
 const key = (await read("signing.key.pub")).trim();
 
-await verifySignature(receipt, key);</code></pre><p>Install it with <code>npm install @gainratio/avow</code>. <a href="/examples/#typescript">TypeScript examples</a></p></div>
+await verifySignature(receipt, key);</code></pre><p>Run <code>npm install @gainratio/avow</code>, save this as <code>check.mjs</code>, and run <code>node check.mjs</code>. <a href="/examples/#typescript">TypeScript examples</a></p></div>
       </div>
     </div>
   </section>
@@ -221,7 +223,7 @@ await verifySignature(receipt, key);</code></pre><p>Install it with <code>npm in
   "public_key": "47c7e147…",
   "signature": "20e8b0a7…"
 }</code></pre>
-        <p>Avow signs the record in one fixed form, defined by the RFC 8785 standard. Spacing and key order don’t matter, and Python and TypeScript always agree.</p>
+        <p>Avow signs the record in one fixed form, defined by the RFC 8785 standard. So spacing and the order of the fields don’t matter.</p>
       </div>
     </div>
   </section>
@@ -232,13 +234,13 @@ await verifySignature(receipt, key);</code></pre><p>Install it with <code>npm in
       <h3>Does the person checking need to install Avow?</h3>
       <p>No. They can <a href="#check">check it on this page</a>, and the receipt stays in their browser. Receipts follow published standards (Ed25519 and RFC 8785), so other software can check them too.</p>
       <h3>Why not just keep the original email, or use DocuSign?</h3>
-      <p>The email is enough if everyone trusts whoever kept it. A receipt is for when they don’t, because anyone can check any copy. DocuSign is the better choice when people sign contracts, because it records who signed and when. Avow is for records that your own software makes, and nobody needs an account.</p>
+      <p>If everyone trusts the person who kept the email, you don’t need Avow. If they don’t, a receipt helps: anyone can check it, whoever kept it. DocuSign is the better choice when people sign contracts, because it records who signed and when. Avow is for records that your own software makes, and nobody needs an account.</p>
       <h3>What if I lose the private key, or someone copies it?</h3>
       <p>If you lose it, old receipts still pass, but you need a new key to sign more. If someone copies it, they can sign as you, and nobody can tell their receipts from yours. Avow can’t cancel a key, so you have to write to everyone who has it. <a href="/security/#stolen">What to tell them</a>.</p>
       <h3>Which versions are current?</h3>
-      <p>Python has 0.6.0 (Python 3.12 or newer). TypeScript has 0.5.3 (Node 22.13 or newer, and browsers). Each can check the other’s receipts.</p>
+      <p>The Python package is at 0.6.0 and needs Python 3.12 or newer. The TypeScript package is at 0.5.3 and runs in Node 22.13 or newer, and in browsers. Each can check the other’s receipts.</p>
       <h3>Does using Avow make us compliant?</h3>
-      <p>It gives you something to show an auditor. It won’t make you compliant.</p>
+      <p>No. It only gives you something to show an auditor.</p>
     </div>
   </section>
 </main>

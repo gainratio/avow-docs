@@ -11,55 +11,84 @@ export const SAMPLE = {
   signature: "20e8b0a7310cbc640046ace3fedda22592fdb525d7bbf254036d61a184f6c9d7e6224187def7618791b9d5b0f39659ec8e8fe87e807307626b561d21150b4200",
 };
 
+const PASSED = "avow.verify.ok";
 const RECEIPT_SCHEMA = "avow.receipt/v1";
 const TEXT_PARTS = ["payload_hash", "public_key", "signature"];
 const RECEIPT_PARTS = ["schema", "payload", ...TEXT_PARTS];
 const KEY_HEX = /^[0-9a-f]{64}$/i;
 const SIGNATURE_HEX = /^[0-9a-f]{128}$/i;
+const HALF_A_CHARACTER = /\p{Cs}/u;
 
-/** Every string in a JSON text. A colon after it means that it's the name of a field. */
-const JSON_STRING = /"(?:[^"\\]|\\.)*"(\s*:)?/g;
+/**
+ * The points of low order on the Ed25519 curve, in every way to write them. The top bit of the last byte doesn't matter.
+ * Anyone can make a signature that fits such a public key. A signature that starts with one gives its private key away.
+ * So neither proves who signed, and `avow verify` refuses both.
+ */
+const LOW_ORDER_POINTS = [
+  "00".repeat(32),
+  `01${"00".repeat(31)}`,
+  "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+  "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+  `ec${"ff".repeat(30)}7f`,
+  `ed${"ff".repeat(30)}7f`,
+  `ee${"ff".repeat(30)}7f`,
+];
+
+/**
+ * How many times a JSON text names a field. Without the escaped quotes, every second piece between quotes is outside a
+ * text, and a colon out there always follows a name. A pattern would be shorter, but Safari gives up on a long text
+ * without saying so, and a false record can hide behind that.
+ */
+function namesIn(text) {
+  const plain = text.split("\\\\").join("").split('\\"').join("");
+  return plain.split('"').filter((piece, i) => i % 2 === 0 && piece.includes(":")).length;
+}
 
 /**
  * Parses JSON, or returns undefined if it's broken or names a field twice. JSON.parse keeps the last copy and says
  * nothing, so a person who reads the file could see a value that was never signed. Avow 0.6.0 and older (0.5.3 on npm)
- * accept such a file. The next version refuses it too.
+ * accept such a file.
  */
 export function readJson(text) {
   let kept = 0;
+  let value;
   try {
-    const value = JSON.parse(text, function count(_name, item) {
+    value = JSON.parse(text, function count(_name, item) {
       if (!Array.isArray(this)) kept += 1;
       return item;
     });
-    const written = [...text.matchAll(JSON_STRING)].filter(([, colon]) => colon).length;
-    return written === kept - 1 ? value : undefined; // JSON.parse also counts the whole value once
   } catch {
     return undefined;
   }
+  return namesIn(text) === kept - 1 ? value : undefined; // JSON.parse also counts the whole value once
 }
+
+/** Avow refuses to sign this value. */
+class NotSignable extends Error {}
 
 function isExact(number) {
   return Number.isFinite(number) && (!Number.isInteger(number) || Number.isSafeInteger(number));
 }
 
-/** The text that Avow signs for a value, as RFC 8785 defines it. Throws if Avow would refuse to sign the value. */
+/** The text that Avow signs for a value, as RFC 8785 defines it. */
 export function canonical(value) {
   if (Array.isArray(value)) return `[${value.map((item) => canonical(item)).join(",")}]`;
   if (value !== null && typeof value === "object") {
     const fields = Object.keys(value).sort().map((name) => `${canonical(name)}:${canonical(value[name])}`);
     return `{${fields.join(",")}}`;
   }
-  if (typeof value === "string" && !value.isWellFormed()) throw new RangeError("half a character");
-  if (typeof value === "number" && !isExact(value)) throw new RangeError("a number that isn't exact");
+  if (typeof value === "string" && HALF_A_CHARACTER.test(value)) throw new NotSignable("half a character");
+  if (typeof value === "number" && !isExact(value)) throw new NotSignable("a number that isn't exact");
   return JSON.stringify(value);
 }
 
+/** Any other error means that this browser lacks something, and that must never look like a changed record. */
 function signedBytes(payload) {
   try {
     return new TextEncoder().encode(canonical(payload));
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error instanceof NotSignable) return undefined;
+    throw error;
   }
 }
 
@@ -67,15 +96,25 @@ function fromHex(hex) {
   return Uint8Array.from(hex.match(/../g), (byte) => Number.parseInt(byte, 16));
 }
 
-async function fingerprint(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return `sha256:${Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+function toHex(bytes) {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function signatureFits(signature, bytes, publicKey) {
-  if (!SIGNATURE_HEX.test(signature)) return false;
-  const key = await crypto.subtle.importKey("raw", fromHex(publicKey), "Ed25519", false, ["verify"]);
-  return crypto.subtle.verify("Ed25519", key, fromHex(signature), bytes);
+async function fingerprint(bytes) {
+  return `sha256:${toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))}`;
+}
+
+function isLowOrder(point) {
+  return LOW_ORDER_POINTS.includes(toHex(point.with(31, point[31] & 0x7f)));
+}
+
+async function signatureFits(signatureHex, bytes, keyHex) {
+  if (!SIGNATURE_HEX.test(signatureHex)) return false;
+  const signature = fromHex(signatureHex);
+  const publicKey = fromHex(keyHex);
+  if (isLowOrder(publicKey) || isLowOrder(signature.slice(0, 32))) return false;
+  const key = await crypto.subtle.importKey("raw", publicKey, "Ed25519", false, ["verify"]);
+  return crypto.subtle.verify("Ed25519", key, signature, bytes);
 }
 
 function isWhole(receipt) {
@@ -96,7 +135,7 @@ export async function check(receipt, publicKey) {
   if (!bytes) return "avow.canonicalization_failed";
   if ((await fingerprint(bytes)) !== receipt.payload_hash) return "avow.payload_hash_mismatch";
   if (receipt.public_key.toLowerCase() !== publicKey.toLowerCase()) return "avow.signer_mismatch";
-  return (await signatureFits(receipt.signature, bytes, publicKey)) ? "avow.verify.ok" : "avow.signature_invalid";
+  return (await signatureFits(receipt.signature, bytes, publicKey)) ? PASSED : "avow.signature_invalid";
 }
 
 /** The demo's record with another approver. Falls back to the sample if the text in the box is broken. */
@@ -104,52 +143,73 @@ export function changeApprover(text) {
   return { ...SAMPLE.payload, ...readJson(text), approved_by: "mallory" };
 }
 
+/**
+ * What a screen hides, or shows differently in each browser: control and format characters (some reverse the text after
+ * them), odd spaces, fillers, and two symbols that are blank. Plain spaces and line ends are fine.
+ */
+const HIDDEN = /(?![ \n])[\p{C}\p{Z}\p{DI}\u2800\ufffc]/gu;
+
+function writeOut(character) {
+  return character.split("").map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`).join("");
+}
+
+/** The record as JSON, with hidden characters written out, and a note if there were any. */
+export function show(record) {
+  const text = JSON.stringify(record, null, 2);
+  const shown = text.replace(HIDDEN, writeOut);
+  return shown === text ? [text] : [shown, "Characters that a screen doesn’t show are written out, such as \\u200b."];
+}
+
 const CHANGED = "Something was changed. This isn’t what was signed.";
 const WHAT_WENT_WRONG = {
   "avow.payload_hash_mismatch": CHANGED,
   "avow.canonicalization_failed": CHANGED,
-  "avow.signature_invalid": CHANGED,
+  "avow.signature_invalid": "The signature is no good. Don’t trust this receipt.",
   "avow.signer_mismatch": "This was signed with a different key. Check that you have the right one. If you do, don’t trust this receipt.",
   "avow.receipt_schema_mismatch": "This receipt uses a format that this page doesn’t know.",
-  "avow.input.invalid": "Don’t trust this. Part of it is missing, was added or appears twice, or it isn’t a receipt at all.",
+  "avow.input.invalid": "Don’t trust this. Part of it is missing, was added or appears twice, or it isn’t a receipt at all. If you pasted it, open the file instead.",
   "avow.key.invalid": "That isn’t a public key. A public key has 64 characters, and only uses 0–9 and a–f.",
 };
+const refusal = (code) => ["bad", WHAT_WENT_WRONG[code], code];
 
-/** A receipt is a small text file. Anything bigger is some other file, and reading it could freeze the page. */
-const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+/** A place on the page for answers. Until this script runs, the page itself says there that the browser can't check. */
+function answerBox(selector, waiting) {
+  const box = document.querySelector(selector);
+  const cannotCheck = box.textContent;
+  const say = (kind, sentence, ...details) => {
+    const first = document.createElement("strong");
+    first.textContent = sentence;
+    box.className = `demo-result ${kind}`;
+    box.textContent = "";
+    box.append(first, ...details.map((detail) => `\n\n${detail}`));
+  };
+  const wait = () => say("idle", waiting);
 
-function say(box, kind, sentence, ...details) {
-  const first = document.createElement("strong");
-  first.textContent = sentence;
-  box.className = `demo-result ${kind}`;
-  box.replaceChildren(first, ...details.map((detail) => `\n\n${detail}`));
-}
+  /** Says what `ask` finds out about the text in these fields, unless they hold something else by then. */
+  const answer = async (fields, ask) => {
+    const asked = fields.map((field) => field.value);
+    const words = await ask(...asked).catch(() => ["bad", cannotCheck]);
+    if (fields.every((field, i) => field.value === asked[i])) say(...words);
+  };
 
-/** Checks a receipt and shows the answer: first in words, then the code that `avow verify` prints. */
-async function answer(box, receipt, publicKey, ...whenGood) {
-  try {
-    const code = await check(receipt, publicKey);
-    if (code === "avow.verify.ok") say(box, "ok", ...whenGood, code);
-    else say(box, "bad", WHAT_WENT_WRONG[code], code);
-  } catch {
-    say(box, "bad", "This browser can’t check signatures. Try a newer one.");
-  }
+  wait();
+  return { say, wait, answer };
 }
 
 function startDemo() {
   const record = document.querySelector("#receipt-payload");
-  const result = document.querySelector("#demo-result");
-  const waiting = result.textContent;
+  const box = answerBox("#demo-result", "Press “Check the record” to start.");
   const write = (payload) => {
     record.value = JSON.stringify(payload, null, 2);
   };
-  const checkRecord = () => {
-    const receipt = { ...SAMPLE, payload: readJson(record.value) };
-    return answer(result, receipt, SAMPLE.public_key, "Nothing was changed. This is exactly what was signed.");
-  };
+  const checkRecord = () =>
+    box.answer([record], async (text) => {
+      const code = await check({ ...SAMPLE, payload: readJson(text) }, SAMPLE.public_key);
+      return code === PASSED ? ["ok", "Nothing was changed. This is exactly what was signed.", code] : refusal(code);
+    });
 
   write(SAMPLE.payload);
-  record.addEventListener("input", () => say(result, "idle", waiting));
+  record.addEventListener("input", box.wait);
   document.querySelector("#verify").addEventListener("click", checkRecord);
   document.querySelector("#tamper").addEventListener("click", () => {
     write(changeApprover(record.value));
@@ -157,34 +217,56 @@ function startDemo() {
   });
   document.querySelector("#reset").addEventListener("click", () => {
     write(SAMPLE.payload);
-    say(result, "idle", "The original record is back. Check it again.");
+    box.say("idle", "The original record is back. Check it again.");
   });
 }
 
-/** The text in a file, or nothing if it's too big to be a receipt or can't be read. */
+/** Receipts and keys are small. Anything bigger is some other file, and reading it could freeze the page. */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+/** The text in a file, or nothing if it's too big, can't be read, or isn't whole UTF-8 text. */
 async function textOf(file) {
-  return file.size > MAX_RECEIPT_BYTES ? "" : file.text().catch(() => "");
+  if (file.size > MAX_FILE_BYTES) return "";
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+  } catch {
+    return "";
+  }
+}
+
+/** Puts the text of a chosen file in a field, where the person can read it. */
+function fillFrom(picker, field, box) {
+  const forget = () => {
+    picker.value = "";
+  };
+  picker.addEventListener("click", forget); // or else Chrome and Safari ignore a new file with the same name
+  field.addEventListener("input", forget); // what somebody types isn't in the file they chose
+  picker.addEventListener("change", async () => {
+    field.value = ""; // the last text must not stay if this file can't be read
+    const [chosen] = picker.files;
+    if (!chosen) return;
+    const text = await textOf(chosen);
+    if (picker.files[0] !== chosen) return; // something newer is in the field by now
+    field.value = text;
+    if (text === "") box.say("bad", "This page can’t read that file. It’s too big, it’s damaged, or it isn’t a text file.");
+  });
 }
 
 function startChecker() {
   const form = document.querySelector("#check-form");
-  const { file, receipt, key } = form.elements;
-  const result = document.querySelector("#check-result");
-  const waiting = result.textContent;
+  const { receiptFile, receipt, keyFile, key } = form.elements;
+  const box = answerBox("#check-result", "Press “Check the receipt” when both are in.");
 
-  form.addEventListener("input", () => say(result, "idle", waiting));
-  file.addEventListener("change", async () => {
-    receipt.value = ""; // the last receipt must not stay in the box if this file can't be opened
-    const [chosen] = file.files;
-    if (!chosen) return;
-    receipt.value = await textOf(chosen);
-    if (receipt.value === "") say(result, "bad", "This page can’t open that file. A receipt is a small text file.");
-  });
+  form.addEventListener("input", box.wait);
+  fillFrom(receiptFile, receipt, box);
+  fillFrom(keyFile, key, box);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const sent = readJson(receipt.value);
-    const signed = JSON.stringify(sent?.payload, null, 2);
-    void answer(result, sent, key.value.trim(), "Nothing was changed. This is what was signed:", signed);
+    void box.answer([receipt, key], async (text, sender) => {
+      const sent = readJson(text);
+      const code = await check(sent, sender.replace(/\s/g, ""));
+      return code === PASSED ? ["ok", "Nothing was changed. This is what was signed:", ...show(sent.payload), code] : refusal(code);
+    });
   });
 }
 

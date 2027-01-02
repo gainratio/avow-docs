@@ -55,11 +55,11 @@
     <ul>
       <li><code>import avow</code> no longer fails on Windows. Commands that write files still don’t work there.</li>
       <li>The old error name <code>avow.errors.ReplayMismatch</code> is gone. Use <code>PayloadHashMismatch</code> instead.</li>
-      <li>Known gap: a field that appears twice can slip through the check. The next version refuses such a file. <a href="/security/#repeated">What to do until then</a>.</li>
+      <li>Known problem: it doesn’t notice when a field appears twice in a file. <a href="/security/#known-problems">What to do until this is fixed</a>.</li>
     </ul>
 
     <h2 id="v0-5-3">0.5.3 (October 2026): older receipts pass again</h2>
-    <p>Version 0.5.0 wrongly refused every receipt made by 0.4.x and older, because those have no <code>schema</code> field. This release fixes that in Python and TypeScript.</p>
+    <p>Versions 0.5.0 to 0.5.2 wrongly refused every receipt made by 0.4.x and older, because those have no <code>schema</code> field. This release fixes that in Python and TypeScript.</p>
     <ul>
       <li>A receipt without a <code>schema</code> field is checked with the same fingerprint and signature rules as any other.</li>
       <li>New receipts still contain <code>schema: "avow.receipt/v1"</code>.</li>
@@ -73,7 +73,7 @@
     <p><code>pip install avow</code> now installs only the library. For the <code>avow</code> command, run <code>pip install "avow[cli]"</code>. This fixed a version conflict that stopped Avow being installed next to <code>edge-proc</code> or <code>assay-engine[cli]</code>.</p>
 
     <h2 id="v0-5-0">0.5.0 (September 2026): new receipt format</h2>
-    <p>Receipts gained the <code>schema</code> field and the npm package got its current functions. This release had a bug: it refused older receipts. Use 0.5.3 or newer, where that’s fixed.</p>
+    <p>Receipts gained the <code>schema</code> field. The npm package lost its scoring functions, which moved to <code>@gainratio/assay</code>, and now only signs and checks. This release had a bug: it refused older receipts. Use 0.5.3 or newer, where that’s fixed.</p>
 
     <h2>Next</h2>
     <p><a href="/docs/">Documentation</a> · <a href="/examples/">Examples</a> · <a href="/security/">Security</a></p>

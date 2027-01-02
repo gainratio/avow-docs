@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs && node --test scripts/verify.test.mjs",
-    "test": "node scripts/verify-browser.mjs",
+    "test": "node --test scripts/verify-browser.mjs",
     "gate": "npm run build && npm run check && npm test",
     "probe:live": "node scripts/live-probe.mjs"
   },

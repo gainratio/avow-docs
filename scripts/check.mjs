@@ -106,6 +106,8 @@ for (const [file, canonical] of pages) {
     }
   }
   must(sitemap.includes(`<loc>${canonical}</loc>`), `${file}: missing from sitemap.xml`);
+  const samples = [...html.matchAll(/<pre\b[\s\S]*?<\/pre>/g)].join("");
+  must(!/ --\w/.test(samples), `${file}: put each command option in <span class="opt">, or a phone cuts it after the dashes`);
   must(!/\sstyle="/i.test(html), `${file}: inline style attribute violates CSP`);
   must(!/\son[a-z]+="/i.test(html), `${file}: inline event handler violates CSP`);
   for (const scriptTag of html.matchAll(/<script\b[^>]*>/gi)) {

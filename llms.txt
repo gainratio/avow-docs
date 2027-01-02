@@ -22,4 +22,4 @@
 
 Signatures are Ed25519 over the RFC 8785 (JCS) form of the record, with a SHA-256 fingerprint. The checker supplies the expected public key; the key inside the receipt is never trusted on its own.
 
-Known gap: in 0.6.0 and older (0.5.3 on npm), a field that appears twice in the file can slip through, because the check uses the last copy. The next version refuses such a file, and the checker on the home page already does. On Windows, the commands that write files (`keygen`, `sign`, `ledger append`) do not work yet.
+Known problems in 0.6.0 and older (0.5.3 on npm): Avow does not notice when a field appears twice in a file. It checks the last copy, so somebody can put a false one in front of it. The npm package also misses a field added next to the record, and accepts a few weak public keys. Until the next version is out, use only the record that Avow checked (`receipt.payload`), not the text of the file. The checker on the home page refuses all three. On Windows, the commands that write files (`keygen`, `sign`, `ledger append`) do not work yet.

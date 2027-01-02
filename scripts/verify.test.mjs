@@ -1,11 +1,11 @@
 /**
- * The page must give the same answers as the published library. The receipts in scripts/vectors are the library's own
- * test data, copied from testdata/vectors in gainratio/avow at v0.6.0.
+ * The page must give the same answers as the published library. These receipts are the library's own test data, copied
+ * from testdata/vectors in gainratio/avow at v0.6.0. The tricks in scripts/vectors/tricks.json need a real browser.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { SAMPLE, changeApprover, check, readJson } from "../assets/verify.js";
+import { SAMPLE, changeApprover, check, readJson, show } from "../assets/verify.js";
 
 const vectors = (name) => JSON.parse(readFileSync(new URL(`./vectors/${name}.json`, import.meta.url), "utf8"));
 const current = vectors("receipts");
@@ -65,6 +65,34 @@ for (const [what, real, both] of TRICKS) {
 test("isn't confused by quotes and colons inside text", () => {
   const tricky = { "a\"b": ["x", ":", "\\"], c: { "a\"b": ":", d: [{ c: "\": " }] } };
   assert.deepEqual(readJson(JSON.stringify(tricky, null, 2)), tricky);
+});
+
+const HIDDEN = [
+  ["a control character", "\u007f"],
+  ["a line separator", "\u2028"],
+  ["a space that isn't a plain one", "\u00a0"],
+  ["a zero-width space", "\u200b"],
+  ["a character that reverses the text after it", "\u202e"],
+  ["a letter without a shape", "\u3164"],
+  ["the tag form of a letter", "\u{e0041}"],
+  ["a variation selector", "\ufe0f"],
+  ["a character that every font draws differently", "\ue000"],
+  ["a blank braille pattern", "\u2800"],
+  ["a blank stand-in for a picture", "\ufffc"],
+];
+for (const [what, character] of HIDDEN) {
+  test(`writes out ${what}`, () => {
+    const record = { [`name${character}`]: `dana${character}` };
+    const [shown, note] = show(record);
+    assert.match(shown, /^[ -~\n]+$/, "only letters that every screen shows");
+    assert.deepEqual(JSON.parse(shown), record, "still exactly the record");
+    assert.match(note, /^Characters that a screen doesn’t show are written out/);
+  });
+}
+
+test("leaves letters, signs and emoji as they are", () => {
+  const record = { who: "Zoë, 太郎, דנה & co.", mood: "😀", path: "a/b\\c", lines: "one\ntwo" };
+  assert.deepEqual(show(record), [JSON.stringify(record, null, 2)]);
 });
 
 test("the demo's record passes, and fails once the approver is changed", async () => {

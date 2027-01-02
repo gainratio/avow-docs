@@ -40,6 +40,7 @@
   <nav class="docs-nav" aria-label="Security">
     <h2>Security</h2>
     <a href="#proves">What it proves</a>
+    <a href="#known-problems">Known problems</a>
     <a href="#boundaries">What it doesn’t</a>
     <a href="#keys">Keys</a>
     <a href="#replay">Reused receipts</a>
@@ -54,21 +55,25 @@
 
     <h2 id="proves">What a valid receipt proves</h2>
     <ul class="checks">
-      <li>Every value in the record is the one that was signed. Spacing and key order may differ (RFC 8785).</li>
+      <li>Every value in the record is the one that was signed. Spacing and the order of the fields may differ (RFC 8785).</li>
       <li>The Ed25519 signature matches those values.</li>
-      <li>The key that signed it belongs to the public key you supplied.</li>
+      <li>It was signed with the private key that belongs to the public key you supplied.</li>
     </ul>
     <p>Get that public key from your own settings or from the signer, never from the <code>public_key</code> field inside the receipt. A forger could send a fake record together with a matching key.</p>
 
-    <h3 id="repeated">Known gap: a field that appears twice</h3>
-    <p>In 0.6.0 and older (0.5.3 on npm), a field that appears twice can slip through. The check uses the last copy, so somebody can add a false one in front of it, such as a second approver. The check still passes, and a person who reads the file sees the false one first. The same goes for the receipts in a ledger.</p>
-    <p>The next version refuses such a file. The <a href="/#check">checker on the home page</a> already does, and it shows you the record it checked. In your own code, use the receipt object that you checked. Don’t go back and read the file another way.</p>
+    <h2 id="known-problems">Known problems</h2>
+    <p>The next version will fix these. They are in 0.6.0 and older, and in 0.5.3 on npm. The <a href="/#check">checker on the home page</a> already refuses all three.</p>
+    <ul>
+      <li><strong>A field that appears twice.</strong> Somebody can put a false copy of a field, such as the approver, in front of the real one. Avow checks the real one, so the check passes, but a person who opens the file sees the false one first. Ledgers, and records that you sign, have the same problem. For now, read the record that Avow checked, <code>receipt.payload</code>, and not the text of the file. To see it, run <code>python3 -m json.tool receipt.json</code>.</li>
+      <li><strong>A field next to the record (npm only).</strong> The signature covers only <code>payload</code>. Somebody can add a field beside it, and the check still passes. For now, use only <code>receipt.payload</code>.</li>
+      <li><strong>A weak public key (npm only).</strong> With a few special keys, such as 64 zeros, a receipt passes although nobody signed it. Avow never makes such a key, so this matters only if you accept keys from people you don’t know. For now, check their receipts with <code>avow verify</code>, which refuses these keys.</li>
+    </ul>
 
     <h2 id="boundaries">What it doesn’t prove</h2>
     <table>
       <thead><tr><th>Avow doesn’t</th><th>Because</th></tr></thead>
       <tbody>
-        <tr><td>Stop the signer making another version</td><td>Whoever holds the private key can sign a different version at any time, and both will pass. Give people the receipt on the day you sign it, so they hold that day’s version.</td></tr>
+        <tr><td>Stop the signer making another version</td><td>Whoever holds the private key can sign a different version at any time, and both will pass. Give people the receipt on the day you sign it. Then they have the original.</td></tr>
         <tr><td>Show who was using the key</td><td>A receipt shows which key signed it. A name inside the record is only text.</td></tr>
         <tr><td>Show when it was signed</td><td>A receipt has no trusted date. A date inside the record is only what the signer wrote.</td></tr>
         <tr><td>Show that the record is true</td><td>The person who signed it may be wrong or dishonest.</td></tr>
@@ -83,7 +88,7 @@
     <ul>
       <li>Make the keys on the machine that signs.</li>
       <li>Share only the public key. Send it on its own, before the first receipt, and keep a list of who has it.</li>
-      <li>Keep an offline backup of the private key. Without it you can’t sign with that key again.</li>
+      <li>Keep an offline backup of the private key. If you lose the key and have no backup, you can’t sign with it again.</li>
     </ul>
 
     <h3 id="stolen">If someone copies your private key</h3>
@@ -92,7 +97,7 @@
       <li>Make a new pair of keys.</li>
       <li>Write to everyone who has your old public key. Tell them to stop trusting it, say since when, and send them the new one.</li>
       <li>If the old key is on your website or in your documentation, replace it there too.</li>
-      <li>Sign anything that still matters again with the new key.</li>
+      <li>With the new key, sign again everything that still matters.</li>
     </ol>
     <p>Receipts that people already had before the key was copied are still good. Ones that turn up later could be fake. If you lose the key and nobody copied it, old receipts stay good, and you only need to send people a new public key.</p>
 
@@ -100,10 +105,10 @@
     <p>Avow doesn’t notice when the same receipt is used twice. If that matters to you, put a unique number (<code>nonce</code>), the intended recipient (<code>audience</code>) and an expiry date (<code>expires_at</code>) inside the record before signing. After Avow has checked the signature, check that the recipient is you, check the date against your own clock, and keep a list of the numbers you have already seen. The <a href="https://github.com/gainratio/avow/blob/main/docs/OPERATIONS.md#replay-protection-is-caller-owned">operations guide</a> has the full recipe.</p>
 
     <h2 id="supply">How releases are made</h2>
-    <p>An automated workflow publishes to PyPI and npm. It logs in with a short-lived identity (OIDC), so no publishing password is stored. Tests, secret and dependency scans, builds and clean-install checks all run first. If a version already exists with different contents, the workflow stops instead of overwriting it.</p>
+    <p>An automated workflow publishes to PyPI and npm. It logs in with a short-lived identity (OIDC), so no publishing password is stored. First it runs the tests, looks for leaked passwords and unsafe dependencies, builds the packages and tries installing them. If a version already exists with different contents, the workflow stops instead of overwriting it.</p>
 
     <h2 id="versions">Supported versions</h2>
-    <p>Fixes go into the newest release of each package: <code>avow</code> 0.6.0 on PyPI and <code>@gainratio/avow</code> 0.5.3 on npm. Don’t use Python releases 0.1.0 to 0.4.1. They also installed files that belong to other packages, and are marked as withdrawn (yanked) on PyPI.</p>
+    <p>Only the newest version of each package gets fixes, and they come as a new version. Today the newest are <code>avow</code> 0.6.0 on PyPI and <code>@gainratio/avow</code> 0.5.3 on npm. Don’t use Python releases 0.1.0 to 0.4.1. They also installed files that belong to other packages, and are marked as withdrawn (yanked) on PyPI.</p>
 
     <h2 id="report">Report a security problem</h2>
     <p>Please report it privately, using <a href="https://github.com/gainratio/avow/security/advisories/new">GitHub’s private reporting form</a> for the Avow repository. Include:</p>
