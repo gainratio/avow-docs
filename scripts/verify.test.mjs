@@ -1,7 +1,6 @@
 /**
  * The page must give the same answers as the library. These receipts are the library's own test data, copied from
- * testdata/vectors in gainratio/avow: receipt_texts.json at commit fedf521, the others at v0.6.0. The tricks in
- * scripts/vectors/tricks.json need a real browser.
+ * testdata/vectors in gainratio/avow at commit dfc68ae. The tricks in scripts/vectors/tricks.json need a real browser.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -16,9 +15,9 @@ const KEY = current.public_key;
 const receipts = current.receipts.map((receipt) => ({ ...receipt, public_key: KEY }));
 const [receipt, another] = receipts;
 
-test("gives the library's answer to each of its 62 texts", async () => {
+test("gives the library's answer to each of its 66 texts", async () => {
   const texts = vectors("receipt_texts");
-  assert.equal(texts.length, 62);
+  assert.equal(texts.length, 66);
   const answers = texts.map(async ({ name, public_key, text }) => [name, await check(readJson(text), public_key)]);
   assert.deepEqual(await Promise.all(answers), texts.map(({ name, code }) => [name, code]));
 });
