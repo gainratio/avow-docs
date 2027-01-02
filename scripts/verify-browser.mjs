@@ -5,7 +5,7 @@
  * (vectors/tricks.json), and browsers that lack something.
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -20,12 +20,14 @@ const TOO_BIG = 6 * 1024 * 1024;
 const LONG_TEXT = 1_300_000; // letters. Safari's engine gives up on some patterns before this, and doesn't say so
 const TIME_TO_SHOW = 300; // milliseconds: long enough for a late answer to appear, or for a form to be sent
 const TIME_TO_ANSWER = 10_000; // milliseconds: a slow computer needs a while for the longest receipts
+const CANT_READ = /WebKitBlobResource/; // Safari's own note in the console about a file that has changed
 
 const vectors = (name) => JSON.parse(readFileSync(`scripts/vectors/${name}.json`, "utf8"));
 const tricks = vectors("tricks");
 const KEY = tricks.genuine.public_key;
 const GENUINE = JSON.stringify(tricks.genuine);
 const CHANGED = GENUINE.replace("dana", "mallory");
+const ANOTHER_KEY = KEY.replace("3", "4");
 
 const ANSWER = "#check-result";
 const PASSES = ["Nothing was changed. This is what was signed:", "avow.verify.ok"];
@@ -38,6 +40,13 @@ const ANSWERS = [PASSES, IS_CHANGED, IS_BROKEN, PROVES_NOTHING, WRONG_KEY, UNKNO
 const IS_UNREADABLE = ["This page can’t read that file.", ""];
 const CANT_CHECK = ["This browser can’t check it.", ""];
 const WAITS = ["Press “Check the receipt”", ""];
+const IS_CHECKING = ["Checking…", ""];
+
+/** The two files that somebody opens, another version of each, and the answer to that one. */
+const OPENED = [
+  { picker: "#receipt-file", field: "#receipt-text", name: "receipt.json", good: GENUINE, other: CHANGED, answer: IS_CHANGED },
+  { picker: "#key-file", field: "#sender-key", name: "signing.key.pub", good: KEY, other: ANOTHER_KEY, answer: WRONG_KEY },
+];
 
 const folder = mkdtempSync(join(tmpdir(), "avow-site-"));
 const file = (name, content) => {
@@ -66,7 +75,7 @@ async function sees(page, box, [words, code]) {
 /** Collects the address of everything the page asks for from now on, except its own icon, which Firefox may fetch late. */
 function requestsFrom(page) {
   const sent = [];
-  page.on("request", (request) => request.url() !== `${site.url}/assets/favicon.svg` && sent.push(request.url()));
+  page.on("request", (request) => request.url().startsWith(`${site.url}/assets/favicon.svg`) || sent.push(request.url()));
   return sent;
 }
 
@@ -75,7 +84,7 @@ async function visit(browser, use, { viewport = SCREENS.desktop, without = () =>
   const page = await browser.newPage({ viewport });
   const problems = [];
   page.on("pageerror", (error) => problems.push(error.message));
-  page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+  page.on("console", (message) => message.type() === "error" && !CANT_READ.test(message.text()) && problems.push(message.text()));
   await page.addInitScript(without);
   await page.goto(site.url);
   const sent = requestsFrom(page);
@@ -102,14 +111,45 @@ async function picks(page, ask, files) {
   await (await dialog).setFiles(files);
 }
 
-const picksReceipt = (page, files) => picks(page, () => page.click("#receipt-file"), files);
+const chooses = (page, picker, path) => picks(page, () => page.click(picker), path);
+const drops = (page, picker, path) => page.setInputFiles(picker, path); // without a click, and without a dialog
+
+/** Waits until a field holds this text. */
+async function holds(page, field, content) {
+  const same = ([f, text]) => document.querySelector(f).value === text;
+  await page.waitForFunction(same, [field, content], { timeout: TIME_TO_ANSWER }).catch(() => {});
+  assert.ok((await page.inputValue(field)) === content, `${field} should hold the text of the file`);
+}
 
 /** Opens a receipt and waits until its text is in the box. */
 async function opens(page, name, content) {
-  await picksReceipt(page, file(name, content));
-  await page.waitForFunction(() => document.querySelector("#receipt-text").value !== "");
-  assert.ok((await page.inputValue("#receipt-text")) === content, `the box should hold the text of ${name}`);
+  await chooses(page, "#receipt-file", file(name, content));
+  await holds(page, "#receipt-text", content);
 }
+
+/** Opens an honest receipt and its key, and checks them. */
+async function passes(page) {
+  for (const { picker, field, name, good } of OPENED) {
+    await drops(page, picker, file(name, good));
+    await holds(page, field, good);
+  }
+  await press(page);
+  await sees(page, ANSWER, PASSES);
+}
+
+/** Tells the page that somebody drags, drops or pastes these files here. Returns whether the page takes them. */
+const gives = (page, type, where, files, text = "") =>
+  page.evaluate(
+    ([type, where, files, text]) => {
+      const given = new DataTransfer();
+      for (const [name, content] of files) given.items.add(new File([content], name));
+      if (text !== "") given.setData("text/plain", text);
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      event[type === "paste" ? "clipboardData" : "dataTransfer"] = given;
+      return !document.querySelector(where).dispatchEvent(event);
+    },
+    [type, where, files, text],
+  );
 
 /** No text runs off the side of the screen, no table squeezes a sentence into a tall, narrow column, and no option is cut. */
 async function everyPageFits(browser, viewport) {
@@ -164,7 +204,7 @@ const checkerWorksWithTheKeyboard = (nextField) => async (page) => {
 async function refusesWhatIsNotRight(page) {
   await checks(page, CHANGED, KEY, IS_CHANGED);
   await checks(page, GENUINE.slice(0, 200), KEY, IS_BROKEN);
-  await checks(page, GENUINE, KEY.replace("3", "4"), WRONG_KEY);
+  await checks(page, GENUINE, ANOTHER_KEY, WRONG_KEY);
   await checks(page, GENUINE, KEY.slice(1), ["That isn’t a public key.", "avow.key.invalid"]);
 }
 
@@ -182,15 +222,70 @@ async function refusesFilesItCannotRead(page) {
   };
   for (const [name, content] of Object.entries(unreadable)) {
     await opens(page, "receipt.json", GENUINE);
-    await picksReceipt(page, file(name, content));
+    await chooses(page, "#receipt-file", file(name, content));
     await sees(page, ANSWER, IS_UNREADABLE);
     assert.equal(await page.inputValue("#receipt-text"), "", name);
   }
 }
 
+/** Chrome and Safari don't call it a change when the new file has the name of the last one. */
 async function opensAReplacedFile(page) {
-  await opens(page, "receipt.json", GENUINE);
-  await opens(page, "receipt.json", CHANGED);
+  for (const { picker, field, name, other, answer } of OPENED) {
+    for (const again of [chooses, drops]) {
+      await passes(page);
+      await again(page, picker, file(name, other));
+      await sees(page, ANSWER, WAITS);
+      await holds(page, field, other);
+      await press(page);
+      await sees(page, ANSWER, answer);
+    }
+  }
+}
+
+/** Somebody edits a file and just presses Check again. Firefox reads the new text, and the others say that they can't. */
+async function neverPassesAnEditedFile(page) {
+  const later = Date.now() / 1000 + 60; // browsers tell by the time, in seconds
+  for (const { name, other } of OPENED) {
+    await passes(page);
+    utimesSync(file(name, other), later, later);
+    await press(page);
+    await page.waitForSelector(`${ANSWER}.bad`, { timeout: TIME_TO_ANSWER });
+  }
+}
+
+/** Without the page's help, a browser ignores a file that lands on the text, or opens it and leaves the page. */
+async function takesAFileOnTheText(page) {
+  for (const { picker, field, good, other, answer } of OPENED) {
+    const files = [["first.txt", other], ["second.txt", good]];
+    assert.ok(await gives(page, "dragover", field, files), "the browser may open the files if the page doesn't say that it takes them");
+    for (const [type, path] of [["drop", "file:///first.txt"], ["paste", ""]]) { // on Linux, its path comes with a file
+      await passes(page);
+      assert.ok(await gives(page, type, field, files, path), `the page should take files on a ${type}`);
+      await sees(page, ANSWER, WAITS);
+      await holds(page, field, other);
+      assert.deepEqual(await page.$eval(picker, (p) => Array.from(p.files, (f) => f.name)), ["first.txt"]);
+      await press(page);
+      await sees(page, ANSWER, answer);
+    }
+  }
+  const picture = [["cells.png", "a picture of the text"]];
+  assert.ok(!(await gives(page, "paste", "#receipt-text", picture, GENUINE)), "Excel copies text with a picture of it, and the text counts");
+}
+
+/** An answer is about what was checked. So it goes when somebody does something else, even if nothing comes of it. */
+async function putsTheOldAnswerAway(page) {
+  for (const action of ["dragenter", "paste"]) {
+    await checks(page, GENUINE, KEY, PASSES);
+    await gives(page, action, "h1", [], CHANGED); // it misses the form
+    await sees(page, ANSWER, WAITS);
+  }
+  await checks(page, GENUINE, KEY, PASSES);
+  const dialog = page.waitForEvent("filechooser");
+  await page.click("#receipt-file");
+  await dialog;
+  await sees(page, ANSWER, WAITS);
+  await page.dispatchEvent("#receipt-file", "cancel");
+  assert.equal(await page.inputValue("#receipt-text"), GENUINE, "typed text should stay when somebody cancels the dialog");
 }
 
 /** A person who reads the file sees the false copy, but JSON.parse keeps the signed one, so the signature still fits. */
@@ -266,19 +361,19 @@ const letGo = async (page) => {
 
 async function dropsALateAnswer(page) {
   await hold(page, "SubtleCrypto", "digest");
-  await checks(page, GENUINE, KEY, WAITS);
-  await page.fill("#receipt-text", CHANGED);
+  await checks(page, GENUINE, KEY, IS_CHECKING);
+  await opens(page, "changed.json", CHANGED);
   await letGo(page);
   await sees(page, ANSWER, WAITS);
 
   await hold(page, "SubtleCrypto", "digest");
-  await checks(page, GENUINE, KEY, WAITS);
+  await checks(page, GENUINE, KEY, IS_CHECKING);
   await page.fill("#sender-key", KEY.slice(1));
   await letGo(page);
   await sees(page, ANSWER, WAITS);
 
   await hold(page, "SubtleCrypto", "digest");
-  await checks(page, GENUINE, KEY, WAITS);
+  await checks(page, GENUINE, KEY, IS_CHECKING);
   await checks(page, CHANGED, KEY, IS_CHANGED);
   await letGo(page);
   await sees(page, ANSWER, IS_CHANGED);
@@ -292,13 +387,13 @@ async function dropsALateAnswer(page) {
 
 async function dropsALateFile(page) {
   await hold(page, "Blob", "arrayBuffer");
-  await picksReceipt(page, file("slow.json", GENUINE));
+  await chooses(page, "#receipt-file", file("slow.json", GENUINE));
   await opens(page, "changed.json", CHANGED);
   await letGo(page);
   assert.equal(await page.inputValue("#receipt-text"), CHANGED, "the last file chosen should win");
 
   await hold(page, "Blob", "arrayBuffer");
-  await picksReceipt(page, file("slow.json", GENUINE));
+  await chooses(page, "#receipt-file", file("slow.json", GENUINE));
   await checks(page, CHANGED, KEY, IS_CHANGED);
   await letGo(page);
   assert.equal(await page.inputValue("#receipt-text"), CHANGED, "text typed in the meantime should win");
@@ -362,6 +457,9 @@ for (const [name, engine] of Object.entries(ENGINES)) {
     test("takes a key with spaces in it", () => visit(browser, takesAKeyWithSpaces));
     test("refuses files it can't read", () => visit(browser, refusesFilesItCannotRead));
     test("opens a new file with the same name", () => visit(browser, opensAReplacedFile));
+    test("never passes a file that was edited after it was opened", () => visit(browser, neverPassesAnEditedFile));
+    test("takes a file that is dropped or pasted on the text", () => visit(browser, takesAFileOnTheText));
+    test("puts the old answer away when somebody does something else", () => visit(browser, putsTheOldAnswerAway));
     test("refuses a false copy in front of the signed one, however long it is", () => visit(browser, refusesAFalseCopy));
     test("gives the library's answer to each of its texts", () => visit(browser, answersLikeTheLibrary));
     test("writes out what a screen hides", () => visit(browser, writesOutHiddenCharacters));

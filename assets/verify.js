@@ -208,18 +208,21 @@ function answerBox(selector, waiting) {
   const box = document.querySelector(selector);
   const [first, rest] = box.children; // translators skip the rest, so that a record stays as it was signed
   const cannotCheck = first.textContent;
+  let question; // what the page is checking now, if nothing else has happened since
   const say = (kind, sentence, ...details) => {
+    question = undefined;
     first.textContent = sentence;
     rest.textContent = ["", ...details].join("\n\n");
     box.className = `demo-result ${kind}`;
   };
   const wait = () => say("idle", waiting);
 
-  /** Says what `ask` finds out about the text in these fields, unless they hold something else by then. */
-  const answer = async (fields, ask) => {
-    const asked = fields.map((field) => field.value);
-    const words = await ask(...asked).catch(() => ["bad", cannotCheck]);
-    if (fields.every((field, i) => field.value === asked[i])) say(...words);
+  /** Puts the old answer away, and says what `ask` finds out, unless something else happens first. */
+  const answer = async (ask) => {
+    say("idle", "Checking…");
+    question = ask;
+    const words = await ask().catch(() => ["bad", cannotCheck]);
+    if (question === ask) say(...words);
   };
 
   wait();
@@ -235,8 +238,8 @@ function startDemo() {
     record.value = JSON.stringify(payload, null, 2);
   };
   const checkRecord = () =>
-    box.answer([record], async (text) => {
-      const payload = readJson(text);
+    box.answer(async () => {
+      const payload = readJson(record.value);
       const code = await check({ ...SAMPLE, payload }, SAMPLE.public_key);
       if (code === PASSED) return ["ok", "Nothing was changed. This is exactly what was signed.", code];
       return ["bad", payload === undefined ? BROKEN : CHANGED, code];
@@ -271,22 +274,47 @@ async function textOf(file) {
   }
 }
 
-/** Puts the text of a chosen file in a field, where the person can read it. */
+const UNREADABLE =
+  "This page can’t read that file. It’s too big or damaged, it isn’t a text file, or it has changed since you opened it. Open it again, or paste the text.";
+
+/** Puts the text of a file in a field, where somebody can read it. Returns a function that reads the file again. */
 function fillFrom(picker, field, box) {
-  const forget = () => {
-    picker.value = "";
-  };
-  picker.addEventListener("click", forget); // or else Chrome and Safari ignore a new file with the same name
-  field.addEventListener("input", forget); // what somebody types isn't in the file they chose
-  picker.addEventListener("change", async () => {
-    field.value = ""; // the last text must not stay if this file can't be read
-    const [chosen] = picker.files;
-    if (!chosen) return;
-    const text = await textOf(chosen);
-    if (picker.files[0] !== chosen) return; // something newer is in the field by now
+  const read = async () => {
+    const [file] = picker.files;
+    if (!file) return; // somebody typed the text
+    const text = await textOf(file);
+    if (picker.files[0] !== file) return; // something newer is in the field by now
     field.value = text;
-    if (text === "") box.say("bad", "This page can’t read that file. It’s too big, it’s damaged, or it isn’t a text file.");
+    if (text === "") box.say("bad", UNREADABLE);
+  };
+  const open = () => {
+    box.wait();
+    return read();
+  };
+  /** Takes a file that lands on the text. Only the first one, because a picker holds one file. */
+  const take = (event, { files }) => {
+    if (files.length === 0) return;
+    event.preventDefault();
+    const one = new DataTransfer();
+    one.items.add(files[0]);
+    picker.files = one.files;
+    void open();
+  };
+
+  picker.addEventListener("click", box.wait);
+  picker.addEventListener("change", open);
+  picker.addEventListener("cancel", open); // what Chrome and Safari say when the new file has the name of the last one
+  field.addEventListener("input", () => {
+    picker.value = ""; // what somebody types isn't in the file they chose
   });
+  field.addEventListener("dragover", (event) => {
+    if (event.dataTransfer.types.includes("Files")) event.preventDefault(); // or else the browser may open the file
+  });
+  field.addEventListener("drop", (event) => take(event, event.dataTransfer));
+  field.addEventListener("paste", (event) => {
+    if (event.clipboardData.getData("text/plain") === "") take(event, event.clipboardData); // Excel adds a picture to text
+  });
+  return read;
 }
 
 function startChecker() {
@@ -294,14 +322,17 @@ function startChecker() {
   const { receiptFile, receipt, keyFile, key } = form.elements;
   const box = answerBox("#check-result", "Press “Check the receipt” when both are in.");
 
+  const readReceipt = fillFrom(receiptFile, receipt, box);
+  const readKey = fillFrom(keyFile, key, box);
+
   form.addEventListener("input", box.wait);
-  fillFrom(receiptFile, receipt, box);
-  fillFrom(keyFile, key, box);
+  for (const action of ["dragenter", "paste"]) document.addEventListener(action, box.wait); // it may miss the form
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    void box.answer([receipt, key], async (text, sender) => {
-      const sent = readJson(text);
-      const code = await check(sent, sender.replace(/\s/g, ""));
+    void box.answer(async () => {
+      await Promise.all([readReceipt(), readKey()]); // the files may have changed since they were opened
+      const sent = readJson(receipt.value);
+      const code = await check(sent, key.value.replace(/\s/g, ""));
       if (code === PASSED) return ["ok", "Nothing was changed. This is what was signed:", ...show(sent.payload), code];
       return ["bad", WHAT_WENT_WRONG[code], code];
     });

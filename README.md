@@ -33,7 +33,7 @@ python3 -m http.server -d dist 8000   # then open http://localhost:8000
 | `llms.txt` | A plain-text summary of the site for AI tools |
 | `_headers` | Security headers. The content security policy allows only files from this site and no network requests from the page |
 | `scripts/build.mjs` | Copies a fixed list of files into `dist/`. Add new public files to that list |
-| `scripts/check.mjs` | Checks titles, descriptions, links, structured data and headers |
+| `scripts/check.mjs` | Checks titles, descriptions, links, structured data and headers. If you change a file in `assets/`, it tells you the new address to write, because browsers keep the old file for a year |
 | `scripts/vectors/` | The library's own test receipts, and `tricks.json`: receipts that fooled an earlier version of the checker |
 | `scripts/verify.test.mjs` | Tests the checker's code with those receipts |
 | `scripts/verify-browser.mjs` | Uses the site in three browsers, on a desktop and a phone screen, and tries to fool the checker |

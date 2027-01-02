@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -62,9 +63,21 @@ for (const req of [
   must(headers.includes(req), `_headers missing ${req}`);
 }
 
+/** Browsers keep the files in assets/ for a year (see _headers). So a file that changed needs a new address. */
+function addressOf(asset) {
+  return `${asset}?v=${createHash("sha256").update(readFileSync(join(root, asset))).digest("hex").slice(0, 8)}`;
+}
+
+/* The only script on the site. Without type="module", browsers stop at its first "export". */
+const checker = `<script type="module" src="/${addressOf("assets/verify.js")}">`;
+must(home.includes(`${checker}</script>`), `index.html: the receipt checker should load with ${checker}</script>`);
+
 const idsByFile = new Map();
 for (const [file] of [...pages, ["404.html", ""]]) {
   const html = readFileSync(join(root, file), "utf8");
+  for (const [, address, asset] of html.matchAll(/\/((assets\/[\w.-]+)[^"]*)"/g)) {
+    must(address === addressOf(asset), `${file}: change ${address} to ${addressOf(asset)}`);
+  }
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
   must(ids.length === new Set(ids).size, `${file}: duplicate id`);
   idsByFile.set(file, new Set(ids));
@@ -110,20 +123,9 @@ for (const [file, canonical] of pages) {
   must(!/ --\w/.test(samples), `${file}: put each command option in <span class="opt">, or a phone cuts it after the dashes`);
   must(!/\sstyle="/i.test(html), `${file}: inline style attribute violates CSP`);
   must(!/\son[a-z]+="/i.test(html), `${file}: inline event handler violates CSP`);
-  for (const scriptTag of html.matchAll(/<script\b[^>]*>/gi)) {
-    const tag = scriptTag[0];
+  for (const [tag] of html.matchAll(/<script\b[^>]*>/gi)) {
     const isJsonLd = /\btype="application\/ld\+json"/i.test(tag);
-    const isVerifierModule =
-      file === "index.html" &&
-      /\btype="module"/i.test(tag) &&
-      /\bsrc="\/assets\/verify\.js\?v=\d{8}"/i.test(tag);
-    must(isJsonLd || isVerifierModule, `${file}: disallowed or non-module script tag ${tag}`);
-  }
-  if (file === "index.html") {
-    must(
-      /<script\s+type="module"\s+src="\/assets\/verify\.js\?v=\d{8}"\s*><\/script>/.test(html),
-      'index.html: verify.js must load as <script type="module" src="/assets/verify.js?v=YYYYMMDD"></script>',
-    );
+    must(isJsonLd || (file === "index.html" && tag === checker), `${file}: disallowed script tag ${tag}`);
   }
 
   for (const match of html.matchAll(/href="([^"]+)"/g)) {
