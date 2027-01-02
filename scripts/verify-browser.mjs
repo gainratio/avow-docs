@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Uses the site in the engines behind Chrome, Firefox and Safari: every page, the demo, and the receipt checker. The
- * checker gets genuine receipts, the tricks that once fooled it (vectors/tricks.json), and browsers that lack something.
+ * checker gets the library's own test receipts (vectors/receipt_texts.json), the tricks that once fooled it
+ * (vectors/tricks.json), and browsers that lack something.
  */
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -20,7 +21,8 @@ const LONG_TEXT = 1_300_000; // letters. Safari's engine gives up on some patter
 const TIME_TO_SHOW = 300; // milliseconds: long enough for a late answer to appear, or for a form to be sent
 const TIME_TO_ANSWER = 10_000; // milliseconds: a slow computer needs a while for the longest receipts
 
-const tricks = JSON.parse(readFileSync("scripts/vectors/tricks.json", "utf8"));
+const vectors = (name) => JSON.parse(readFileSync(`scripts/vectors/${name}.json`, "utf8"));
+const tricks = vectors("tricks");
 const KEY = tricks.genuine.public_key;
 const GENUINE = JSON.stringify(tricks.genuine);
 const CHANGED = GENUINE.replace("dana", "mallory");
@@ -30,6 +32,9 @@ const PASSES = ["Nothing was changed. This is what was signed:", "avow.verify.ok
 const IS_CHANGED = ["Something was changed. This isn’t what was signed. If you pasted it, open the file instead.", "avow.payload_hash_mismatch"];
 const IS_BROKEN = ["Don’t trust this.", "avow.input.invalid"];
 const PROVES_NOTHING = ["The signature is no good.", "avow.signature_invalid"];
+const WRONG_KEY = ["This was signed with a different key.", "avow.signer_mismatch"];
+const UNKNOWN_FORMAT = ["This receipt uses a format that this page doesn’t know.", "avow.receipt_schema_mismatch"];
+const ANSWERS = [PASSES, IS_CHANGED, IS_BROKEN, PROVES_NOTHING, WRONG_KEY, UNKNOWN_FORMAT];
 const IS_UNREADABLE = ["This page can’t read that file.", ""];
 const CANT_CHECK = ["This browser can’t check it.", ""];
 const WAITS = ["Press “Check the receipt”", ""];
@@ -159,7 +164,7 @@ const checkerWorksWithTheKeyboard = (nextField) => async (page) => {
 async function refusesWhatIsNotRight(page) {
   await checks(page, CHANGED, KEY, IS_CHANGED);
   await checks(page, GENUINE.slice(0, 200), KEY, IS_BROKEN);
-  await checks(page, GENUINE, KEY.replace("3", "4"), ["This was signed with a different key.", "avow.signer_mismatch"]);
+  await checks(page, GENUINE, KEY.replace("3", "4"), WRONG_KEY);
   await checks(page, GENUINE, KEY.slice(1), ["That isn’t a public key.", "avow.key.invalid"]);
 }
 
@@ -198,10 +203,14 @@ async function refusesAFalseCopy(page) {
   }
 }
 
-/** The arithmetic of these signatures is right, so crypto.subtle accepts them. */
-async function refusesSignaturesThatProveNothing(page) {
-  for (const { what, receipt } of tricks.prove_nothing) {
-    await checks(page, JSON.stringify(receipt), receipt.public_key, PROVES_NOTHING).catch((problem) => assert.fail(`${what}: ${problem.message}`));
+/** The library's own test receipts, each opened as a file. Browsers don't agree about some of the strange keys in there. */
+async function answersLikeTheLibrary(page) {
+  for (const { name, code, public_key, text } of vectors("receipt_texts")) {
+    await opens(page, `${name}.json`, text);
+    await page.fill("#sender-key", public_key);
+    await press(page);
+    const answer = ANSWERS.find((each) => each.includes(code));
+    await sees(page, ANSWER, answer).catch((problem) => assert.fail(`${name}: ${problem.message}`));
   }
 }
 
@@ -354,7 +363,7 @@ for (const [name, engine] of Object.entries(ENGINES)) {
     test("refuses files it can't read", () => visit(browser, refusesFilesItCannotRead));
     test("opens a new file with the same name", () => visit(browser, opensAReplacedFile));
     test("refuses a false copy in front of the signed one, however long it is", () => visit(browser, refusesAFalseCopy));
-    test("refuses signatures that prove nothing", () => visit(browser, refusesSignaturesThatProveNothing));
+    test("gives the library's answer to each of its texts", () => visit(browser, answersLikeTheLibrary));
     test("writes out what a screen hides", () => visit(browser, writesOutHiddenCharacters));
     test("shows the record as it was signed on a page that was translated", () => visit(browser, keepsTheRecordAsItWasSigned));
     test("never shows an answer under something else", () => visit(browser, dropsALateAnswer));

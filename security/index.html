@@ -62,11 +62,12 @@
     <p>Get that public key from your own settings or from the signer, never from the <code>public_key</code> field inside the receipt. A forger could send a fake record together with a matching key.</p>
 
     <h2 id="known-problems">Known problems</h2>
-    <p>The next version will fix these. They are in 0.6.0 and older, and in 0.5.3 on npm. The <a href="/#check">checker on the home page</a> already refuses all three.</p>
+    <p>The next version will fix these. They are in 0.6.0 and older, and in 0.5.3 on npm. The <a href="/#check">checker on the home page</a> already refuses all four.</p>
     <ul>
       <li><strong>A field that appears twice.</strong> Somebody can put a false copy of a field, such as the approver, in front of the real one. Avow checks the real one, so the check passes, but a person who opens the file sees the false one first. Ledgers, and records that you sign, have the same problem. For now, read the record that Avow checked, <code>receipt.payload</code>, and not the text of the file. To see it, run <code>python3 -m json.tool receipt.json</code>.</li>
       <li><strong>A field next to the record (npm only).</strong> The signature covers only <code>payload</code>. Somebody can add a field beside it, and the check still passes. For now, use only <code>receipt.payload</code>.</li>
       <li><strong>A weak public key (npm only).</strong> With a few special keys, such as 64 zeros, a receipt passes although nobody signed it. Avow never makes such a key, so this matters only if you accept keys from people you don’t know. For now, check their receipts with <code>avow verify</code>, which refuses these keys.</li>
+      <li><strong>A key or signature that its signer changed.</strong> A dishonest signer can change their own key or signature, so that some programs accept the receipt and others refuse it. Avow accepts some of them. Nobody but the signer can do this. For now, if two programs disagree about a receipt, don’t trust it.</li>
     </ul>
 
     <h2 id="boundaries">What it doesn’t prove</h2>

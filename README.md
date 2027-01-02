@@ -29,7 +29,7 @@ python3 -m http.server -d dist 8000   # then open http://localhost:8000
 | `index.html` | Home page with the demo and the receipt checker |
 | `docs/`, `examples/`, `security/`, `changelog/` | The other pages |
 | `404.html` | Shown for unknown addresses; not indexed |
-| `assets/verify.js` | The receipt checker. Makes the same checks as `avow verify` with the browser's built-in WebCrypto, and also refuses a file in which a field appears twice |
+| `assets/verify.js` | The receipt checker. Makes the same checks as `avow verify` with the browser's built-in WebCrypto, and also refuses what the next version of Avow will refuse |
 | `llms.txt` | A plain-text summary of the site for AI tools |
 | `_headers` | Security headers. The content security policy allows only files from this site and no network requests from the page |
 | `scripts/build.mjs` | Copies a fixed list of files into `dist/`. Add new public files to that list |

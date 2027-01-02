@@ -20,21 +20,6 @@ const SIGNATURE_HEX = /^[0-9a-f]{128}$/i;
 const HALF_A_CHARACTER = /\p{Cs}/u;
 
 /**
- * The points of low order on the Ed25519 curve, in every way to write them. The top bit of the last byte doesn't matter.
- * Anyone can make a signature that fits such a public key. A signature that starts with one gives its private key away.
- * So neither proves who signed, and `avow verify` refuses both.
- */
-const LOW_ORDER_POINTS = [
-  "00".repeat(32),
-  `01${"00".repeat(31)}`,
-  "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
-  "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
-  `ec${"ff".repeat(30)}7f`,
-  `ed${"ff".repeat(30)}7f`,
-  `ee${"ff".repeat(30)}7f`,
-];
-
-/**
  * How many times a JSON text names a field. Without the escaped quotes, every second piece between quotes is outside a
  * text, and a colon out there always follows a name. A pattern would be shorter, but Safari gives up on a long text
  * without saying so, and a false record can hide behind that.
@@ -44,10 +29,19 @@ function namesIn(text) {
   return plain.split('"').filter((piece, i) => i % 2 === 0 && piece.includes(":")).length;
 }
 
+/** Avow reads a receipt that is nested this deep, and no deeper. */
+const MAX_DEPTH = 200;
+
+/** Whether anything in this value is inside more than `levels` lists and objects. */
+function isDeeperThan(levels, value) {
+  if (levels < 0) return true;
+  return value !== null && typeof value === "object" && Object.values(value).some((item) => isDeeperThan(levels - 1, item));
+}
+
 /**
- * Parses JSON, or returns undefined if it's broken or names a field twice. JSON.parse keeps the last copy and says
- * nothing, so a person who reads the file could see a value that was never signed. Avow 0.6.0 and older (0.5.3 on npm)
- * accept such a file.
+ * Parses JSON, or returns undefined if it's broken, nested too deep, or names a field twice. JSON.parse keeps the last
+ * copy and says nothing, so a person who reads the file could see a value that was never signed. Avow 0.6.0 and older
+ * (0.5.3 on npm) accept such a file.
  */
 export function readJson(text) {
   let kept = 0;
@@ -60,7 +54,8 @@ export function readJson(text) {
   } catch {
     return undefined;
   }
-  return namesIn(text) === kept - 1 ? value : undefined; // JSON.parse also counts the whole value once
+  const namedOnce = namesIn(text) === kept - 1; // JSON.parse also counts the whole value once
+  return namedOnce && !isDeeperThan(MAX_DEPTH, value) ? value : undefined;
 }
 
 /** Avow refuses to sign this value. */
@@ -71,7 +66,7 @@ function isExact(number) {
 }
 
 /** The text that Avow signs for a value, as RFC 8785 defines it. */
-export function canonical(value) {
+function canonical(value) {
   if (Array.isArray(value)) return `[${value.map((item) => canonical(item)).join(",")}]`;
   if (value !== null && typeof value === "object") {
     const fields = Object.keys(value).sort().map((name) => `${canonical(name)}:${canonical(value[name])}`);
@@ -104,17 +99,53 @@ async function fingerprint(bytes) {
   return `sha256:${toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))}`;
 }
 
-function isLowOrder(point) {
-  return LOW_ORDER_POINTS.includes(toHex(point.with(31, point[31] & 0x7f)));
+/** The curve behind Ed25519, as RFC 7748 and RFC 8032 define it. */
+const FIELD = 2n ** 255n - 19n; // all its numbers are smaller than this
+const ORDER = 2n ** 252n + 27742317777372353535851937790883648493n; // this many times the base point is zero
+const A24 = 121665n; // a constant of the curve
+
+/**
+ * One step of the ladder in RFC 7748, section 5, with the names it has there. Takes points 2 and 3, and returns twice
+ * point 2, and both added. Point 1 is the difference between them. The RFC leaves out z1, because there it's always 1.
+ */
+function climb([x2, z2], [x3, z3], [x1, z1]) {
+  const a = x2 + z2;
+  const b = x2 - z2;
+  const aa = a ** 2n % FIELD;
+  const bb = b ** 2n % FIELD;
+  const e = aa - bb;
+  const da = (x3 - z3) * a;
+  const cb = (x3 + z3) * b;
+  return [
+    [(aa * bb) % FIELD, (e * (aa + A24 * e)) % FIELD],
+    [(z1 * (da + cb) ** 2n) % FIELD, (x1 * (da - cb) ** 2n) % FIELD],
+  ];
+}
+
+/**
+ * Whether a public key, or the first half of a signature, is a multiple of the base point and not zero, as every honest
+ * one is. Anyone can make a signature that fits some of the other points, and programs don't agree about the rest. So
+ * Avow refuses them all (0.6.0 and older don't). crypto.subtle lets some through. The test is to multiply the point by
+ * ORDER: only a multiple of the base point becomes zero.
+ */
+function isMultipleOfBase(hex) {
+  const number = BigInt(`0x${hex.match(/../g).reverse().join("")}`);
+  const y = number % 2n ** 255n; // the top bit tells two mirrored points apart, and both get the same answer
+  if (y < 2n || y > FIELD - 2n) return false; // zero, two weak points, or a number that isn't written the standard way
+  const point = [1n + y, 1n - y]; // the top and bottom of the fraction u in RFC 7748, section 4.1
+  let [low, high] = [[1n, 0n], point]; // zero times the point, and once
+  for (const bit of ORDER.toString(2)) {
+    [low, high] = bit === "0" ? climb(low, high, point) : climb(high, low, point).reverse();
+  }
+  return low[1] === 0n;
 }
 
 async function signatureFits(signatureHex, bytes, keyHex) {
   if (!SIGNATURE_HEX.test(signatureHex)) return false;
-  const signature = fromHex(signatureHex);
-  const publicKey = fromHex(keyHex);
-  if (isLowOrder(publicKey) || isLowOrder(signature.slice(0, 32))) return false;
-  const key = await crypto.subtle.importKey("raw", publicKey, "Ed25519", false, ["verify"]);
-  return crypto.subtle.verify("Ed25519", key, signature, bytes);
+  const firstHalf = signatureHex.slice(0, signatureHex.length / 2);
+  if (!isMultipleOfBase(keyHex) || !isMultipleOfBase(firstHalf)) return false;
+  const key = await crypto.subtle.importKey("raw", fromHex(keyHex), "Ed25519", false, ["verify"]);
+  return crypto.subtle.verify("Ed25519", key, fromHex(signatureHex), bytes);
 }
 
 function isWhole(receipt) {
@@ -227,11 +258,14 @@ function startDemo() {
 /** Receipts and keys are small. Anything bigger is some other file, and reading it could freeze the page. */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-/** The text in a file, or nothing if it's too big, can't be read, or isn't whole UTF-8 text. */
+/**
+ * The text in a file, or nothing if it's too big, can't be read, or isn't whole UTF-8 text. `ignoreBOM` keeps the mark
+ * that some Windows programs put in front, because Avow refuses a receipt that starts with one.
+ */
 async function textOf(file) {
   if (file.size > MAX_FILE_BYTES) return "";
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
   } catch {
     return "";
   }
