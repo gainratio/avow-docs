@@ -1,9 +1,11 @@
-/** Serves dist/ on this computer the way the live site does: with the real _headers, and 404.html for unknown addresses. */
+/** Serves dist/ on this computer the way the live site does: with the real _headers, but one, and 404.html for unknown addresses. */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 
 const DIST = join(process.cwd(), "dist");
+// On Linux, WebKit now and then never opens a page that has this header: https://bugs.webkit.org/show_bug.cgi?id=325840
+const LEFT_OUT = "Cross-Origin-Opener-Policy";
 const MIME = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -53,7 +55,7 @@ export async function serveDist() {
     const { file, status } = resolveDistFile(pathname);
     for (const rule of headerRules) {
       if (matchesPattern(rule.pattern, status === 404 ? "/404.html" : pathname)) {
-        for (const [k, v] of rule.headers) res.setHeader(k, v);
+        for (const [k, v] of rule.headers) if (k !== LEFT_OUT) res.setHeader(k, v);
       }
     }
     res.statusCode = status;

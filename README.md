@@ -37,7 +37,7 @@ python3 -m http.server -d dist 8000   # then open http://localhost:8000
 | `scripts/vectors/` | The library's own test receipts, and `tricks.json`: receipts that fooled an earlier version of the checker |
 | `scripts/verify.test.mjs` | Tests the checker's code with those receipts |
 | `scripts/verify-browser.mjs` | Uses the site in three browsers, on a desktop and a phone screen, and tries to fool the checker |
-| `scripts/serve-dist.mjs` | Serves `dist/` with the real headers, for that test |
+| `scripts/serve-dist.mjs` | Serves `dist/` with the real headers (all but one), for that test |
 | `scripts/live-probe.mjs` | Checks the live site (`npm run probe:live`) |
 
 Deploy:
