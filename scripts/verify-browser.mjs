@@ -27,7 +27,7 @@ const CHANGED = GENUINE.replace("dana", "mallory");
 
 const ANSWER = "#check-result";
 const PASSES = ["Nothing was changed. This is what was signed:", "avow.verify.ok"];
-const IS_CHANGED = ["Something was changed.", "avow.payload_hash_mismatch"];
+const IS_CHANGED = ["Something was changed. This isn’t what was signed. If you pasted it, open the file instead.", "avow.payload_hash_mismatch"];
 const IS_BROKEN = ["Don’t trust this.", "avow.input.invalid"];
 const PROVES_NOTHING = ["The signature is no good.", "avow.signature_invalid"];
 const IS_UNREADABLE = ["This page can’t read that file.", ""];
@@ -129,8 +129,11 @@ async function demoWorks(page) {
   await page.click("#verify");
   await sees(page, answer, ["Nothing was changed.", "avow.verify.ok"]);
   await page.click("#tamper");
-  await sees(page, answer, IS_CHANGED);
+  await sees(page, answer, ["Something was changed. This isn’t what was signed.\n", "avow.payload_hash_mismatch"]);
   assert.match(await page.inputValue("#receipt-payload"), /"approved_by": "mallory"/);
+  await page.fill("#receipt-payload", '{"approved_by": "dana",');
+  await page.click("#verify");
+  await sees(page, answer, ["The text is broken.", "avow.input.invalid"]);
   await page.click("#reset");
   await sees(page, answer, ["The original record is back.", ""]);
   assert.match(await page.inputValue("#receipt-payload"), /"approved_by": "dana"/);
@@ -211,6 +214,24 @@ async function writesOutHiddenCharacters(page) {
   }
   await checks(page, GENUINE, KEY, PASSES);
   assert.ok(!(await page.locator(ANSWER).textContent()).includes(note), "an ordinary record needs no note");
+}
+
+/** A stand-in for Chrome's translator: it changes every word on the page, except where the page says not to. */
+const translate = (page) =>
+  page.evaluate(() => {
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const text = texts.currentNode;
+      if (text.parentElement.translate) text.data = text.data.toUpperCase();
+    }
+  });
+
+/** "This is what was signed" must not stand above words that nobody signed. */
+async function keepsTheRecordAsItWasSigned(page) {
+  await checks(page, GENUINE, KEY, PASSES);
+  await translate(page);
+  await sees(page, ANSWER, [PASSES[0].toUpperCase(), PASSES[1]]);
+  assert.match(await page.locator(ANSWER).textContent(), /"approved_by": "dana"/);
 }
 
 /** Makes the next call of this browser function wait until the test calls window.letGo(). */
@@ -335,6 +356,7 @@ for (const [name, engine] of Object.entries(ENGINES)) {
     test("refuses a false copy in front of the signed one, however long it is", () => visit(browser, refusesAFalseCopy));
     test("refuses signatures that prove nothing", () => visit(browser, refusesSignaturesThatProveNothing));
     test("writes out what a screen hides", () => visit(browser, writesOutHiddenCharacters));
+    test("shows the record as it was signed on a page that was translated", () => visit(browser, keepsTheRecordAsItWasSigned));
     test("never shows an answer under something else", () => visit(browser, dropsALateAnswer));
     test("never puts an old file in the box", () => visit(browser, dropsALateFile));
     for (const [what, without] of Object.entries(NEEDED)) {

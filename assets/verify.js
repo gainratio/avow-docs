@@ -161,27 +161,26 @@ export function show(record) {
 }
 
 const CHANGED = "Something was changed. This isn’t what was signed.";
+const PASTED = "If you pasted it, open the file instead.";
 const WHAT_WENT_WRONG = {
-  "avow.payload_hash_mismatch": CHANGED,
-  "avow.canonicalization_failed": CHANGED,
+  "avow.payload_hash_mismatch": `${CHANGED} ${PASTED}`,
+  "avow.canonicalization_failed": `${CHANGED} ${PASTED}`,
   "avow.signature_invalid": "The signature is no good. Don’t trust this receipt.",
   "avow.signer_mismatch": "This was signed with a different key. Check that you have the right one. If you do, don’t trust this receipt.",
   "avow.receipt_schema_mismatch": "This receipt uses a format that this page doesn’t know.",
-  "avow.input.invalid": "Don’t trust this. Part of it is missing, was added or appears twice, or it isn’t a receipt at all. If you pasted it, open the file instead.",
+  "avow.input.invalid": `Don’t trust this. Part of it is missing, was added or appears twice, or it isn’t a receipt at all. ${PASTED}`,
   "avow.key.invalid": "That isn’t a public key. A public key has 64 characters, and only uses 0–9 and a–f.",
 };
-const refusal = (code) => ["bad", WHAT_WENT_WRONG[code], code];
 
 /** A place on the page for answers. Until this script runs, the page itself says there that the browser can't check. */
 function answerBox(selector, waiting) {
   const box = document.querySelector(selector);
-  const cannotCheck = box.textContent;
+  const [first, rest] = box.children; // translators skip the rest, so that a record stays as it was signed
+  const cannotCheck = first.textContent;
   const say = (kind, sentence, ...details) => {
-    const first = document.createElement("strong");
     first.textContent = sentence;
+    rest.textContent = ["", ...details].join("\n\n");
     box.className = `demo-result ${kind}`;
-    box.textContent = "";
-    box.append(first, ...details.map((detail) => `\n\n${detail}`));
   };
   const wait = () => say("idle", waiting);
 
@@ -196,6 +195,8 @@ function answerBox(selector, waiting) {
   return { say, wait, answer };
 }
 
+const BROKEN = "The text is broken. Maybe a quote or a comma is missing, or a field is there twice. Fix it, or press Reset.";
+
 function startDemo() {
   const record = document.querySelector("#receipt-payload");
   const box = answerBox("#demo-result", "Press “Check the record” to start.");
@@ -204,8 +205,10 @@ function startDemo() {
   };
   const checkRecord = () =>
     box.answer([record], async (text) => {
-      const code = await check({ ...SAMPLE, payload: readJson(text) }, SAMPLE.public_key);
-      return code === PASSED ? ["ok", "Nothing was changed. This is exactly what was signed.", code] : refusal(code);
+      const payload = readJson(text);
+      const code = await check({ ...SAMPLE, payload }, SAMPLE.public_key);
+      if (code === PASSED) return ["ok", "Nothing was changed. This is exactly what was signed.", code];
+      return ["bad", payload === undefined ? BROKEN : CHANGED, code];
     });
 
   write(SAMPLE.payload);
@@ -265,7 +268,8 @@ function startChecker() {
     void box.answer([receipt, key], async (text, sender) => {
       const sent = readJson(text);
       const code = await check(sent, sender.replace(/\s/g, ""));
-      return code === PASSED ? ["ok", "Nothing was changed. This is what was signed:", ...show(sent.payload), code] : refusal(code);
+      if (code === PASSED) return ["ok", "Nothing was changed. This is what was signed:", ...show(sent.payload), code];
+      return ["bad", WHAT_WENT_WRONG[code], code];
     });
   });
 }
